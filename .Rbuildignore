@@ -10,3 +10,6 @@ R_ignore/
 ^figure$
 ^vignettes/.*\.html$
 ^.*\.Rcheck$
+^_pkgdown\.yml$
+^docs$
+^pkgdown$

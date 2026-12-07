@@ -1,0 +1,93 @@
+url: https://mrc-ide.github.io/genecastR/
+
+template:
+  bootstrap: 5
+  bslib:
+    primary: "#2f7d4f"
+
+navbar:
+  structure:
+    left:  [intro, articles, reference, news]
+    right: [search, github]
+
+articles:
+- title: Tutorials
+  navbar: ~
+  contents:
+  - genecastRSelection
+  - genecastRImportation
+
+reference:
+- title: Data
+  desc: Reading a survey panel onto the model's lattice.
+  contents:
+  - gc_data
+  - GCData
+  - gc_example_data
+  - gc_example_fit
+
+- title: Fitting
+  desc: Markov chain settings, and everything the model lets you choose.
+  contents:
+  - gc_run_mcmc
+  - gc_control
+  - GCFit
+
+- title: Smoothing and projection
+  desc: >
+    Frequencies at times you did not sample, carried forward past the last
+    survey, with presence, exceedance and the two arrival times.
+  contents:
+  - gc_get_posterior_prev
+  - GCProjection
+
+- title: Reading the posterior
+  contents:
+  - gc_estimate_Bayesian
+  - gc_sample_mcmc
+  - gc_get_CIs
+
+- title: Plots
+  desc: Each returns a ggplot, and each takes `demes` to show a single site.
+  contents:
+  - gc_plot_prev
+  - gc_plot_prev_projection
+  - gc_plot_data
+  - gc_plot_frequency
+  - gc_plot_present
+  - gc_plot_exceed
+  - gc_plot_times
+  - gc_plot_joint
+  - gc_plot_trace
+  - gc_plot_hist
+  - gc_plot_pairs
+  - gc_plot_mcmc
+
+- title: Model comparison
+  contents:
+  - gc_waic
+  - gc_waic_compare
+
+- title: Model internals
+  desc: >
+    The pieces the sampler is built from, exported so they can be tested and
+    checked against the reference implementation rather than for routine use.
+  contents:
+  - gc_alpha
+  - gc_lambda
+  - gc_nlat
+  - gc_kernel
+  - gc_emission
+  - gc_poisson_row
+  - gc_loglik_pt
+  - gc_intro_t_pt
+  - gc_intro_t_negbin_logw
+  - gc_project_pt
+  - gc_times_pt
+  - gc_mwg_run
+  - gc_band_stats
+  - gc_toolchain
+
+- title: Package
+  contents:
+  - genecastR-package

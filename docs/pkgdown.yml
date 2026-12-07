@@ -1,0 +1,10 @@
+pandoc: '3.10'
+pkgdown: 2.2.1
+pkgdown_sha: ~
+articles:
+  genecastRImportation: genecastRImportation.html
+  genecastRSelection: genecastRSelection.html
+last_built: 2026-12-07T15:41Z
+urls:
+  reference: https://mrc-ide.github.io/genecastR/reference
+  article: https://mrc-ide.github.io/genecastR/articles

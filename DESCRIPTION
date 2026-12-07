@@ -13,6 +13,8 @@ Description: Fits a Wright-Fisher model with genic selection and recurrent
     likelihood is evaluated exactly by a forward-backward pass with no
     particle approximation, and the introduction time is marginalised
     analytically.
+URL: https://mrc-ide.github.io/genecastR, https://github.com/mrc-ide/genecastR
+BugReports: https://github.com/mrc-ide/genecastR/issues
 License: MIT + file LICENSE
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)

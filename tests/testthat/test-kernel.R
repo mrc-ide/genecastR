@@ -160,11 +160,11 @@ test_that("the per-deme log-likelihood matches the reference", {
 
 test_that("the t* posterior matches the reference and is a distribution", {
   p <- panel()
-  ref <- fx("tstar.csv")
+  ref <- fx("intro_t.csv")
   for (nm in unique(ref$setting)) {
     s <- p$settings[p$settings$setting == nm, ]
     s <- s[match(p$data$demes, s$deme), ]
-    got <- gc_tstar_pt(as.integer(s$Nlat), s$alpha[1L], s$lambda,
+    got <- gc_intro_t_pt(as.integer(s$Nlat), s$alpha[1L], s$lambda,
                        s$T[1L], p$dd)
     ## D x (T+1): the extra column is p(t* beyond the record), which the
     ## uniform prior fixes at zero
@@ -186,7 +186,7 @@ test_that("t* cannot postdate the first non-zero survey", {
   p <- panel()
   s <- p$settings[p$settings$setting == "median", ]
   s <- s[match(p$data$demes, s$deme), ]
-  post <- gc_tstar_pt(as.integer(s$Nlat), s$alpha[1L], s$lambda, s$T[1L],
+  post <- gc_intro_t_pt(as.integer(s$Nlat), s$alpha[1L], s$lambda, s$T[1L],
                       p$dd)[, seq_len(s$T[1L]), drop = FALSE]
   cut <- p$data$cut
   for (i in seq_along(cut)) {
@@ -234,12 +234,12 @@ test_that("a geometric t* puts mass beyond the record, a uniform one cannot", {
   d <- suppressMessages(gc_example_data(M = 16))
   s <- setting_row(d)
   Nl <- as.integer(s$Nlat); al <- s$alpha[1L]; lam <- s$lambda
-  u <- gc_tstar_pt(Nl, al, lam, 112L, d$deme_data())
+  u <- gc_intro_t_pt(Nl, al, lam, 112L, d$deme_data())
   expect_true(all(u[, 113L] == 0))
 
   ## a real hazard: only demes never seen positive can be un-founded, since
   ## a positive count is proof of arrival
-  g <- gc_tstar_pt(Nl, al, lam, 112L, d$deme_data(), 2L,
+  g <- gc_intro_t_pt(Nl, al, lam, 112L, d$deme_data(), 2L,
                    -expm1(-0.3 / 16))
   seen <- !is.na(d$cut)
   expect_true(all(g[seen, 113L] == 0))
@@ -247,7 +247,7 @@ test_that("a geometric t* puts mass beyond the record, a uniform one cannot", {
   expect_equal(rowSums(g), rep(1, nrow(g)), tolerance = 1e-12)
 
   ## a higher hazard leaves less mass un-founded
-  g2 <- gc_tstar_pt(Nl, al, lam, 112L, d$deme_data(), 2L,
+  g2 <- gc_intro_t_pt(Nl, al, lam, 112L, d$deme_data(), 2L,
                     -expm1(-1.0 / 16))
   expect_true(all(g2[!seen, 113L] < g[!seen, 113L]))
 })
@@ -258,8 +258,8 @@ test_that("the geometric nests the uniform as the hazard vanishes", {
   Nl <- as.integer(s$Nlat); al <- s$alpha[1L]; lam <- s$lambda
   ## both arms must use the SAME founding law, or the comparison is of two
   ## different models rather than of two t* priors
-  u <- gc_tstar_pt(Nl, al, lam, 112L, d$deme_data(), 2L)[, 1:112]
-  g <- gc_tstar_pt(Nl, al, lam, 112L, d$deme_data(), 2L, -expm1(-1e-6 / 16))
+  u <- gc_intro_t_pt(Nl, al, lam, 112L, d$deme_data(), 2L)[, 1:112]
+  g <- gc_intro_t_pt(Nl, al, lam, 112L, d$deme_data(), 2L, -expm1(-1e-6 / 16))
   ## conditional on arrival inside the window the two agree; unconditionally
   ## they cannot, because at a vanishing hazard a deme never seen positive
   ## puts nearly all its mass beyond the record

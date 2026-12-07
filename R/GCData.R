@@ -1,3 +1,20 @@
+## The interval drawn under every survey point, in one place.
+##
+## Jeffreys (beta) intervals, which stay sensible when a survey returns no
+## positives -- a Wald interval there is a point at zero, which reads as
+## certainty.  The ends are pinned at 0 and 1 for x = 0 and x = n, where the
+## beta quantile would otherwise sit just inside the boundary.
+##
+## `level` is 0.95, and the plots recompute rather than read the `lo`/`hi`
+## columns carried on a GCData.  Those columns are frozen into any stored
+## GCProjection at the moment it is built, so a plot that trusted them would
+## silently label an old interval with a new level.
+.surv_ci <- function(x, n, level = 0.95) {
+  a <- (1 - level) / 2
+  list(lo = ifelse(x == 0L, 0, stats::qbeta(a, x + 0.5, n - x + 0.5)),
+       hi = ifelse(x == n,  1, stats::qbeta(1 - a, x + 0.5, n - x + 0.5)))
+}
+
 #' Survey panel for the Wright-Fisher introduction model
 #'
 #' Holds a panel of allele-frequency surveys, validated and mapped onto the
@@ -258,9 +275,9 @@ GCData <- R6::R6Class(
       d <- d[order(d$deme, d$step), , drop = FALSE]
       rownames(d) <- NULL
       d$f <- d$x / d$n
-      d$lo <- ifelse(d$x == 0, 0,
-                     stats::qbeta(0.05, d$x + 0.5, d$n - d$x + 0.5))
-      d$hi <- stats::qbeta(0.95, d$x + 0.5, d$n - d$x + 0.5)
+      ci <- .surv_ci(d$x, d$n)
+      d$lo <- ci$lo
+      d$hi <- ci$hi
 
       demes <- sort(unique(d$deme))
       empty <- setdiff(demes_in, demes)
@@ -401,7 +418,7 @@ GCData <- R6::R6Class(
 #' @return A [GCData] object.
 #' @export
 gc_example_data <- function(M = 16, ...) {
-  f <- system.file("extdata", "uganda_c469y.csv", package = "GeneCastR")
+  f <- system.file("extdata", "uganda_c469y.csv", package = "genecastR")
   if (!nzchar(f)) {
     stop("example data not found; is the package installed?", call. = FALSE)
   }
@@ -414,12 +431,21 @@ gc_example_data <- function(M = 16, ...) {
 
 #' The fitted Ugandan panel
 #'
-#' A production fit of the shipped panel, computed once and stored so the
-#' vignette can show diagnostics worth reading: four chains of 4000 with 2000
-#' warm-up, and a projection with 200 draws and 400 paths each. Running it
-#' takes about four minutes on four cores.
+#' The single example fit that every tutorial is built on: the shipped panel
+#' under the default negative binomial prior on `t*`, with
+#' `intro_t_min = 2010` and `intro_t_mean = 2020`, four chains of 4000 with
+#' 2000 warm-up, and a projection carrying sampled paths so the
+#' introduction-time outputs are available.
 #'
-#' See `data-raw/uganda_fit.R` for the call that produced it.
+#' There is deliberately only one. An earlier release shipped a second fit
+#' under the geometric prior; that prior is still available through
+#' `gc_control(intro_t = "geometric")`, but it is no longer the default and
+#' no longer has a stored fit, so the tutorials cannot drift apart by
+#' quietly showing two different models.
+#'
+#' See `data-raw/example_fit.R` for the call that produced it. Note that R6
+#' objects serialise their methods, so any change to a [GCFit] method needs
+#' that script re-run before the stored fit shows the new behaviour.
 #'
 #' @return A list with `fit`, a [GCFit], and `pr`, a [GCProjection].
 #' @examples
@@ -427,30 +453,7 @@ gc_example_data <- function(M = 16, ...) {
 #' z$fit$summary()
 #' @export
 gc_example_fit <- function() {
-  f <- system.file("extdata", "uganda_fit.rds", package = "GeneCastR")
-  if (!nzchar(f))
-    stop("the stored fit is missing; is the package installed?",
-         call. = FALSE)
-  readRDS(f)
-}
-
-#' Stored fits under the negative binomial prior on `t*`
-#'
-#' Two fits to [gc_example_data()]: `panel`, with one arrival prior for the
-#' whole panel, which is the fit the tutorials show; and `deme`, with
-#' `tstar_min` and `tstar_mean` differing by deme. Both carry a projection
-#' computed at `n_draws = 400`, `n_paths = 400`.
-#'
-#' The per-deme values are **illustrative**. They are not surveillance dates
-#' or published estimates; they stand in for the kind of per-deme knowledge a
-#' programme might hold.
-#'
-#' @return A list with `panel` and `deme`, each holding a `fit` and a `pr`,
-#'   plus the `tmin` and `tmean` vectors the per-deme fit used.
-#' @seealso [gc_example_fit()] for a fit under the geometric prior.
-#' @export
-gc_example_tstar_fit <- function() {
-  f <- system.file("extdata", "tstar_fit.rds", package = "GeneCastR")
+  f <- system.file("extdata", "example_fit.rds", package = "genecastR")
   if (!nzchar(f))
     stop("the stored fit is missing; is the package installed?",
          call. = FALSE)

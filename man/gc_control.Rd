@@ -9,25 +9,30 @@ gc_control(
   founding = c("conditional", "one", "rate"),
   neff = c("shared", "hierarchical"),
   selection = c("shared", "hierarchical"),
-  tstar = c("negbin", "geometric", "uniform"),
-  tstar_min = NULL,
-  tstar_mean = NULL,
-  tstar_learn = c("shape", "both", "none"),
-  tstar_shape = 1,
-  tstar_shape_rate = 1,
-  tstar_logmean_sd = 0.5,
-  tstar_rate = NULL,
+  flow = c("shared", "hierarchical"),
+  inflow = c("founding", "continuous"),
+  intro_t = c("negbin", "geometric", "uniform"),
+  intro_t_min = NULL,
+  intro_t_mean = NULL,
+  intro_t_learn = c("shape", "both", "none"),
+  intro_t_shape = 1,
+  intro_t_shape_rate = 1,
+  intro_t_logmean_sd = 0.5,
+  intro_t_rate = NULL,
   lntheta_bounds = c(-8, 3),
   u_bounds = c(-4, 4),
   nu_scale = 0.02,
   lognu_bounds = c(-14, 2),
+  nu_init = NULL,
   mu_mean = log(15),
   mu_sd = 1.5,
   sigma2_shape = 2,
   sigma2_rate = 0.5,
   u_sigma_scale = 0.5,
   u_sigma_df = 1,
-  neff_bounds = c(2, 400),
+  nu_sigma_scale = 1,
+  nu_sigma_df = 1,
+  neff_bounds = c(2, 100),
   target = 0.3,
   step_z = 0.9,
   step_u = 0.25,
@@ -35,8 +40,8 @@ gc_control(
 )
 }
 \arguments{
-\item{tau}{Scale of the \code{N(0, tau^2)} prior on \code{u = log(1 + A)}. At
-\code{tau = 1} about 90\% of the prior mass on \code{A} lies between a fifth and
+\item{tau}{Scale of the \code{N(0, tau^2)} prior on \code{u = log(1 + S)}. At
+\code{tau = 1} about 90\% of the prior mass on \code{S} lies between a fifth and
 five times. Neutrality is an interior point with positive density, not a
 boundary.}
 
@@ -70,11 +75,34 @@ yours buy more.}
 the panel. \code{"hierarchical"} gives each deme its own, drawn from a
 learned \code{N(mu_u, sigma_u^2)}, so the demes shrink toward each other and
 can collapse back onto a single advantage. Both share the transform
-\code{alpha = exp(u/M) - 1}. Under the hierarchy the reported \code{u} and \code{A} are
-panel averages and the per-deme values are \code{u[deme]} and \code{A[deme]}.}
+\code{alpha = exp(u/M) - 1}. Under the hierarchy the reported \code{u} and \code{S} are
+panel averages and the per-deme values are \code{u[deme]} and \code{S[deme]}.}
 
-\item{tstar}{Prior on the introduction time. \code{"negbin"}, the default,
-makes \verb{t* = tstar_min + NegBin(mean, shape)} in steps: a hard earliest
+\item{flow}{\code{"shared"} (the default) fits one gene-flow rate for the
+panel. \code{"hierarchical"} gives each deme its own, with
+\verb{log nu_d ~ N(mu_lognu, sigma_lognu^2)} and both hyperparameters
+learned, so the demes shrink toward each other and can collapse back
+onto a single rate. Use it when the demes plausibly differ in how much
+immigration they receive rather than in fitness -- a deme that never
+received the marker is then explained by a low \code{nu_d} instead of
+forcing a negative advantage to resist an inflow it is not getting.
+Under the hierarchy the reported \code{nu} is the panel average rate and
+the per-deme values are \code{nu[deme]}.
+
+Note that \code{nu_d} and a per-deme advantage both act on one deme's
+trajectory, so combining this with \code{selection = "hierarchical"}
+leaves two parameters per deme pinned by roughly one feature of its
+data. Prefer one hierarchy or the other.}
+
+\item{inflow}{\code{"founding"}, the default, lets immigration act only
+while a deme is empty, so an established lineage evolves by drift and
+selection alone. \code{"continuous"} applies the same per-step rate in
+every step, topping up an occupied deme as well as seeding an empty
+one, which creates a migration-selection-drift balance at an
+intermediate frequency. The two agree exactly at frequency zero.}
+
+\item{intro_t}{Prior on the introduction time. \code{"negbin"}, the default,
+makes \verb{t* = intro_t_min + NegBin(mean, shape)} in steps: a hard earliest
 date, then an overdispersed wait. \code{"geometric"}
 gives founding a constant hazard \code{theta} per unit time, so \verb{P(t* > T)}
 is positive and learned: a deme can simply not have been reached yet.
@@ -85,48 +113,51 @@ which the deme is founded inside the record with probability one -- a
 deme never seen positive must then have been reached and then hidden or
 extinguished, which is rarely what anyone means.}
 
-\item{tstar_min, tstar_mean}{Earliest possible arrival, and the mean of
+\item{intro_t_min, intro_t_mean}{Earliest possible arrival, and the mean of
 \verb{t*}, both in the units of the \code{time} column rather than in steps --
 which is what keeps the prior invariant to \code{M}. Each takes a single
 value for the whole panel, or a vector named by deme for per-deme
-prior knowledge; \link{GCFit} checks the names against the data and refuses
-a \code{tstar_min} that falls before \code{t0} or after a deme's first non-zero
-survey. \code{tstar_min} defaults to \code{t0}. \code{tstar_mean} defaults to
-\code{tstar_min + span/log(2)}, which puts the median arrival exactly at the
-end of the record when the shape is one, whatever the span and whatever
-\code{M} -- the nearest a fixed mean comes to having no opinion.}
+prior knowledge, in which case it must name \strong{every} deme. \link{GCFit}
+checks the names against the data and refuses an \code{intro_t_min} that
+falls before \code{t0} or after a deme's first non-zero survey.
 
-\item{tstar_learn}{What the data may move. \code{"shape"}, the default, holds
+\strong{Both are required} under the default \code{intro_t = "negbin"}. There is
+deliberately no default: the arrival time is the output of this model
+most likely to be quoted, and it is not identified from below by the
+data, so a fit must state the assumption rather than inherit one. The
+\code{"geometric"} and \code{"uniform"} priors do not use these bounds.}
+
+\item{intro_t_learn}{What the data may move. \code{"shape"}, the default, holds
 the mean at what you asked for and learns the dispersion. \code{"both"} also
-learns a single mean for the panel, centred on \code{tstar_mean} with spread
-\code{tstar_logmean_sd}; per-deme means are a fixed statement of prior
+learns a single mean for the panel, centred on \code{intro_t_mean} with spread
+\code{intro_t_logmean_sd}; per-deme means are a fixed statement of prior
 knowledge, so they are not learnt deme by deme. \code{"none"} freezes both,
-and \verb{t*} then has no free parameters: \code{tstar_shape} and
+and \verb{t*} then has no free parameters: \code{intro_t_shape} and
 \code{p_beyond_baseline} are settings rather than posteriors and are not
 reported among the draws.}
 
-\item{tstar_shape}{The negative binomial size: \code{Var = mu + mu^2/shape},
+\item{intro_t_shape}{The negative binomial size: \code{Var = mu + mu^2/shape},
 and the limit as \code{M} grows is a shifted \code{Gamma} of that shape. One is
-the geometric; above one the mode moves off \code{tstar_min}. \strong{Constrained
-to be at least one.} Below one the law collapses onto \code{tstar_min} --
+the geometric; above one the mode moves off \code{intro_t_min}. \strong{Constrained
+to be at least one.} Below one the law collapses onto \code{intro_t_min} --
 \verb{dnbinom(0; r, mu)} tends to one as \code{r} tends to zero -- putting an atom
 at the bound whose size grows as the mean is brought closer to it and
 which, as a density, grows with \code{M}. That is the only part of this
 parameterisation that is not resolution-invariant, so it is excluded.
-Learnt unless \code{tstar_learn = "none"}, in which case this is the value
+Learnt unless \code{intro_t_learn = "none"}, in which case this is the value
 used.}
 
-\item{tstar_shape_rate}{Rate of the \code{Exponential} prior on
-\code{tstar_shape - 1}, so the shape has prior mean \code{1 + 1/rate} and the
+\item{intro_t_shape_rate}{Rate of the \code{Exponential} prior on
+\code{intro_t_shape - 1}, so the shape has prior mean \code{1 + 1/rate} and the
 geometric sits at the edge of the support.}
 
-\item{tstar_logmean_sd}{Spread of the lognormal prior on the mean, when it
+\item{intro_t_logmean_sd}{Spread of the lognormal prior on the mean, when it
 is learnt. Note that a fixed mean caps \verb{P(t* > T)}: the shape alone
 cannot push arrival past the record if the mean says it arrived well
 inside it, and the map from shape to that tail is not monotone, so it is
 not a reparameterisation of it.}
 
-\item{tstar_rate}{Rate of the \code{Exponential} prior on \code{theta}. The default,
+\item{intro_t_rate}{Rate of the \code{Exponential} prior on \code{theta}. The default,
 \code{NULL}, uses the span of the observation window in units of the \code{time}
 column, which makes
 \verb{P(founded within the record)} exactly \code{Uniform(0, 1)} -- no opinion
@@ -134,7 +165,7 @@ either way, which is the point of asking. The fit reports \code{theta} and,
 as a transform of it, \code{p_beyond_baseline = exp(-theta * years)}: the
 chance a deme with no data at all has not been reached. Per-deme
 posteriors, which use each deme's surveys, are a different quantity and
-live in \code{GCProjection$demes$p_tstar_beyond}.}
+live in \code{GCProjection$demes$p_intro_t_beyond}.}
 
 \item{lntheta_bounds}{Hard bounds on \code{log(theta)}.}
 
@@ -145,6 +176,11 @@ No lower bound is needed: the likelihood goes to \code{-Inf} as \code{nu -> 0},
 because with no imports an empty deme cannot produce a non-zero count.}
 
 \item{lognu_bounds}{Hard bounds on \code{log(nu)}.}
+
+\item{nu_init}{Starting value(s) for \code{nu}, recycled across chains.
+\code{NULL}, the default, uses dispersed starts over a fortyfold range.
+Supplying a single value inside a narrow \code{lognu_bounds} pins the
+flow rate, which is how a no-gene-flow fit is specified.}
 
 \item{mu_mean, mu_sd}{Normal prior on the mean log effective size.}
 
@@ -165,10 +201,22 @@ is why this one is not \code{sigma2_shape}/\code{sigma2_rate}. Sampled by the
 Huang-Wand expansion, so both conditionals stay conjugate and the draw
 is exact.}
 
+\item{nu_sigma_scale, nu_sigma_df}{Half-\code{t} prior on \code{sigma_lognu}, as
+\code{u_sigma_scale} and \code{u_sigma_df} are for \code{sigma_u}, and with the same
+mode at zero so the hierarchy can collapse. The scale defaults to 1
+rather than 0.5 because importation plausibly varies by an order of
+magnitude between sites, where fitness usually does not.}
+
 \item{neff_bounds}{Hard bounds on \code{N_eff}, applied \strong{before} the
 likelihood is evaluated. They stop a wild proposal allocating a vast
 lattice, and the rejections they generate are the negative feedback that
-keeps step-size adaptation stable.}
+keeps step-size adaptation stable. Cost scales with the lattice, which
+is \code{M * N_eff}, so the ceiling also sets the worst case run time.
+
+Because it is a guard rather than a prior, a posterior that wants a
+larger size cannot say so: it banks up against the ceiling and reports a
+median that is partly the bound. \link{GCFit} warns when that happens, and
+the remedy is to raise the bound and check the estimate settles.}
 
 \item{target}{Acceptance rate the warm-up adaptation aims at.}
 

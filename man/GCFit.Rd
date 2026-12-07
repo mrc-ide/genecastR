@@ -12,6 +12,14 @@ ratio uses the true value.
 Chains start dispersed on purpose, over a fortyfold range in the influx
 and across the sign of \code{u}, so that the convergence diagnostic has
 something to detect.
+
+The model window is derived, not supplied. Under the default
+\code{intro_t = "negbin"} the panel is re-anchored so that step 1 falls on
+the earliest arrival the prior allows -- \code{intro_t_min}, or the
+smallest of them when it varies by deme -- and never later than the
+first survey. There is nothing to tune: asking for an arrival as
+early as 2010 \emph{is} asking for a window that reaches back to 2010.
+The window actually fitted is always \code{fit$data}.
 }
 \examples{
 \donttest{
@@ -43,8 +51,13 @@ rejections and run time.}
     \item \href{#method-GCFit-summary}{\code{GCFit$summary()}}
     \item \href{#method-GCFit-project}{\code{GCFit$project()}}
     \item \href{#method-GCFit-clear_cache}{\code{GCFit$clear_cache()}}
-    \item \href{#method-GCFit-tstar}{\code{GCFit$tstar()}}
+    \item \href{#method-GCFit-intro_t}{\code{GCFit$intro_t()}}
     \item \href{#method-GCFit-print}{\code{GCFit$print()}}
+    \item \href{#method-GCFit-get_posterior_prev}{\code{GCFit$get_posterior_prev()}}
+    \item \href{#method-GCFit-estimate_Bayesian}{\code{GCFit$estimate_Bayesian()}}
+    \item \href{#method-GCFit-sample_mcmc}{\code{GCFit$sample_mcmc()}}
+    \item \href{#method-GCFit-plot_prev}{\code{GCFit$plot_prev()}}
+    \item \href{#method-GCFit-plot_prev_projection}{\code{GCFit$plot_prev_projection()}}
     \item \href{#method-GCFit-clone}{\code{GCFit$clone()}}
   }
 }
@@ -63,7 +76,6 @@ rejections and run time.}
   seed = 1L,
   control = gc_control(),
   cores = 1L,
-  lead_in = NULL,
   progress = interactive(),
   quiet = FALSE
 )}
@@ -83,12 +95,6 @@ sizes adapt only within these, and the draws are discarded.}
 is the cheapest speedup available. The default of 1 is deliberate:
 package checks must not take more than two cores, and a caller who
 wants more should say so.}
-      \item{\code{lead_in}}{Lead-in before the first survey, \strong{in steps}. This
-is where \code{t0} is placed, and so the earliest arrival the model will
-entertain: a three-year lead-in at \code{M = 16} is \code{lead_in = 3 * 16}.
-The default, \code{NULL}, keeps whatever window \code{data} was built with.
-Any other value re-anchors the panel, rebuilding the \link{GCData}; the
-window actually fitted is always \code{fit$data}.}
       \item{\code{progress}}{Per-chain progress reporting. \code{TRUE} prints about
 twenty lines per chain, a single positive number sets the sweeps
 between lines, and \code{FALSE} prints none; the default reports only in
@@ -186,9 +192,9 @@ nothing, \code{T_est} is the only expensive output here.}
 }
 
 \if{html}{\out{<hr>}}
-\if{html}{\out{<a id="method-GCFit-tstar"></a>}}
-\if{latex}{\out{\hypertarget{method-GCFit-tstar}{}}}
-\subsection{\code{GCFit$tstar()}}{
+\if{html}{\out{<a id="method-GCFit-intro_t"></a>}}
+\if{latex}{\out{\hypertarget{method-GCFit-intro_t}{}}}
+\subsection{\code{GCFit$intro_t()}}{
   Posterior over the introduction time.
 
 Analytic, not sampled: each draw's contribution is a normalisation of
@@ -196,7 +202,7 @@ the backward row the likelihood already sums, so this carries no
 Monte-Carlo error beyond the posterior draws themselves.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
-    \preformatted{GCFit$tstar(n_draws = 200L)}
+    \preformatted{GCFit$intro_t(n_draws = 200L)}
     \if{html}{\out{</div>}}
   }
   \subsection{Arguments}{
@@ -231,6 +237,125 @@ positive. \code{prob} and \code{p_beyond} together sum to one.
       \item{\code{...}}{Ignored.}
     }
     \if{html}{\out{</div>}}
+  }
+}
+
+\if{html}{\out{<hr>}}
+\if{html}{\out{<a id="method-GCFit-get_posterior_prev"></a>}}
+\if{latex}{\out{\hypertarget{method-GCFit-get_posterior_prev}{}}}
+\subsection{\code{GCFit$get_posterior_prev()}}{
+  Alias for \verb{$project()}, named after the original
+genecastR's \code{get_posterior_prev()}.
+  \subsection{Usage}{
+    \if{html}{\out{<div class="r">}}
+    \preformatted{GCFit$get_posterior_prev(horizon = 3, ...)}
+    \if{html}{\out{</div>}}
+  }
+  \subsection{Arguments}{
+    \if{html}{\out{<div class="arguments">}}
+    \describe{
+      \item{\code{horizon}}{Years to project past the last survey.}
+      \item{\code{...}}{Passed to \verb{$project()}.}
+    }
+    \if{html}{\out{</div>}}
+  }
+  \subsection{Returns}{
+    A \link{GCProjection}.
+  }
+}
+
+\if{html}{\out{<hr>}}
+\if{html}{\out{<a id="method-GCFit-estimate_Bayesian"></a>}}
+\if{latex}{\out{\hypertarget{method-GCFit-estimate_Bayesian}{}}}
+\subsection{\code{GCFit$estimate_Bayesian()}}{
+  Credible intervals on the fitted parameters, named after
+the original genecastR's \code{estimate_Bayesian()}.
+  \subsection{Usage}{
+    \if{html}{\out{<div class="r">}}
+    \preformatted{GCFit$estimate_Bayesian(vars = "S", probs = c(0.025, 0.5, 0.975))}
+    \if{html}{\out{</div>}}
+  }
+  \subsection{Arguments}{
+    \if{html}{\out{<div class="arguments">}}
+    \describe{
+      \item{\code{vars}}{Parameters to report; the default is the growth advantage.}
+      \item{\code{probs}}{Quantiles to return.}
+    }
+    \if{html}{\out{</div>}}
+  }
+  \subsection{Returns}{
+    A data frame, one row per parameter.
+  }
+}
+
+\if{html}{\out{<hr>}}
+\if{html}{\out{<a id="method-GCFit-sample_mcmc"></a>}}
+\if{latex}{\out{\hypertarget{method-GCFit-sample_mcmc}{}}}
+\subsection{\code{GCFit$sample_mcmc()}}{
+  A sample of posterior parameter draws, named after the
+original genecastR's \code{sample_mcmc()}.
+  \subsection{Usage}{
+    \if{html}{\out{<div class="r">}}
+    \preformatted{GCFit$sample_mcmc(n_draws = 100L, vars = NULL)}
+    \if{html}{\out{</div>}}
+  }
+  \subsection{Arguments}{
+    \if{html}{\out{<div class="arguments">}}
+    \describe{
+      \item{\code{n_draws}}{Number of draws to return.}
+      \item{\code{vars}}{Parameters to return; \code{NULL} for all.}
+    }
+    \if{html}{\out{</div>}}
+  }
+  \subsection{Returns}{
+    A data frame with one row per draw.
+  }
+}
+
+\if{html}{\out{<hr>}}
+\if{html}{\out{<a id="method-GCFit-plot_prev"></a>}}
+\if{latex}{\out{\hypertarget{method-GCFit-plot_prev}{}}}
+\subsection{\code{GCFit$plot_prev()}}{
+  The observed surveys, with no model over them.
+  \subsection{Usage}{
+    \if{html}{\out{<div class="r">}}
+    \preformatted{GCFit$plot_prev(demes = NULL, ...)}
+    \if{html}{\out{</div>}}
+  }
+  \subsection{Arguments}{
+    \if{html}{\out{<div class="arguments">}}
+    \describe{
+      \item{\code{demes}}{Sites to show; \code{NULL} for all.}
+      \item{\code{...}}{Passed to \code{\link[=gc_plot_data]{gc_plot_data()}}.}
+    }
+    \if{html}{\out{</div>}}
+  }
+  \subsection{Returns}{
+    A ggplot.
+  }
+}
+
+\if{html}{\out{<hr>}}
+\if{html}{\out{<a id="method-GCFit-plot_prev_projection"></a>}}
+\if{latex}{\out{\hypertarget{method-GCFit-plot_prev_projection}{}}}
+\subsection{\code{GCFit$plot_prev_projection()}}{
+  The fitted and projected frequency over the surveys.
+  \subsection{Usage}{
+    \if{html}{\out{<div class="r">}}
+    \preformatted{GCFit$plot_prev_projection(horizon = 3, demes = NULL, ...)}
+    \if{html}{\out{</div>}}
+  }
+  \subsection{Arguments}{
+    \if{html}{\out{<div class="arguments">}}
+    \describe{
+      \item{\code{horizon}}{Years to project past the last survey.}
+      \item{\code{demes}}{Sites to show; \code{NULL} for all.}
+      \item{\code{...}}{Passed to \code{\link[=gc_plot_frequency]{gc_plot_frequency()}}.}
+    }
+    \if{html}{\out{</div>}}
+  }
+  \subsection{Returns}{
+    A ggplot.
   }
 }
 

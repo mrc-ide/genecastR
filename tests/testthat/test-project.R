@@ -124,7 +124,8 @@ test_that("p_present steps at the join, and in the direction the model says", {
 fitted <- function() {
   d <- suppressMessages(gc_example_data(M = 16))
   GCFit$new(d, chains = 1L, iter = 120L, warmup = 40L, seed = 9L,
-            quiet = TRUE)
+            quiet = TRUE,
+            control = ictl(d))
 }
 
 test_that("curves has the documented schema", {
@@ -173,7 +174,7 @@ test_that("p_present and its quantiles are different objects", {
 test_that("pmf_tfirst is the analytic t* posterior", {
   fit <- fitted()
   pr <- fit$project(horizon = 1, n_draws = 10L)
-  ts <- fit$tstar(n_draws = 10L)
+  ts <- fit$intro_t(n_draws = 10L)
   cv <- pr$curves[pr$curves$phase == "smoothed", ]
   key <- paste(cv$deme, cv$step)
   expect_equal(cv$pmf_tfirst, ts$prob[match(key, paste(ts$deme, ts$step))],
@@ -183,7 +184,7 @@ test_that("pmf_tfirst is the analytic t* posterior", {
   ## sum to one; under a uniform t* the second term is zero
   agg <- as.numeric(tapply(pr$curves$pmf_tfirst, pr$curves$deme,
                            sum)[pr$demes$deme])
-  expect_equal(agg + pr$demes$p_tstar_beyond, rep(1, 16L), tolerance = 1e-12)
+  expect_equal(agg + pr$demes$p_intro_t_beyond, rep(1, 16L), tolerance = 1e-12)
   ## the fit's own t* method does the same accounting
   expect_equal(unname(attr(ts, "p_beyond")[pr$demes$deme]) +
                  as.numeric(tapply(ts$prob, ts$deme, sum)[pr$demes$deme]),

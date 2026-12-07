@@ -11,8 +11,8 @@ gc_loglik_pt(
   T,
   demes,
   founding = 0L,
-  tstar_p = -1,
-  tstar_logw = NULL
+  intro_t_p = -1,
+  intro_t_logw = NULL
 )
 }
 \arguments{
@@ -31,7 +31,7 @@ returns: \code{step}, \code{x}, \code{n} and \code{cut}.}
 Poisson draw, which makes \verb{t*} the step from which the arrival rate is
 positive rather than the arrival itself.}
 
-\item{tstar_p}{Per-step founding hazard. Non-positive keeps the uniform
+\item{intro_t_p}{Per-step founding hazard. Non-positive keeps the uniform
 prior on \verb{t*}, under which the deme is founded inside the window with
 probability one. A positive value makes \verb{t*} geometric, so arrival may
 fall beyond the record.}

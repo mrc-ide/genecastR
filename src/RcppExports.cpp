@@ -12,7 +12,7 @@ Rcpp::Rostream<false>& Rcpp::Rcerr = Rcpp::Rcpp_cerr_get();
 
 // gc_kernel
 Rcpp::NumericMatrix gc_kernel(int N, double alpha);
-RcppExport SEXP _GeneCastR_gc_kernel(SEXP NSEXP, SEXP alphaSEXP) {
+RcppExport SEXP _genecastR_gc_kernel(SEXP NSEXP, SEXP alphaSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -24,7 +24,7 @@ END_RCPP
 }
 // gc_poisson_row
 Rcpp::NumericVector gc_poisson_row(int N, double lambda);
-RcppExport SEXP _GeneCastR_gc_poisson_row(SEXP NSEXP, SEXP lambdaSEXP) {
+RcppExport SEXP _genecastR_gc_poisson_row(SEXP NSEXP, SEXP lambdaSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -36,7 +36,7 @@ END_RCPP
 }
 // gc_emission
 Rcpp::NumericVector gc_emission(int N, int x, int n);
-RcppExport SEXP _GeneCastR_gc_emission(SEXP NSEXP, SEXP xSEXP, SEXP nSEXP) {
+RcppExport SEXP _genecastR_gc_emission(SEXP NSEXP, SEXP xSEXP, SEXP nSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -48,8 +48,8 @@ BEGIN_RCPP
 END_RCPP
 }
 // gc_loglik_pt
-Rcpp::NumericVector gc_loglik_pt(Rcpp::IntegerVector Nlat, double alpha, Rcpp::NumericVector lambda, int T, Rcpp::List demes, int founding, double tstar_p, Rcpp::Nullable<Rcpp::NumericMatrix> tstar_logw);
-RcppExport SEXP _GeneCastR_gc_loglik_pt(SEXP NlatSEXP, SEXP alphaSEXP, SEXP lambdaSEXP, SEXP TSEXP, SEXP demesSEXP, SEXP foundingSEXP, SEXP tstar_pSEXP, SEXP tstar_logwSEXP) {
+Rcpp::NumericVector gc_loglik_pt(Rcpp::IntegerVector Nlat, double alpha, Rcpp::NumericVector lambda, int T, Rcpp::List demes, int founding, double intro_t_p, Rcpp::Nullable<Rcpp::NumericMatrix> intro_t_logw);
+RcppExport SEXP _genecastR_gc_loglik_pt(SEXP NlatSEXP, SEXP alphaSEXP, SEXP lambdaSEXP, SEXP TSEXP, SEXP demesSEXP, SEXP foundingSEXP, SEXP intro_t_pSEXP, SEXP intro_t_logwSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -59,15 +59,15 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< int >::type T(TSEXP);
     Rcpp::traits::input_parameter< Rcpp::List >::type demes(demesSEXP);
     Rcpp::traits::input_parameter< int >::type founding(foundingSEXP);
-    Rcpp::traits::input_parameter< double >::type tstar_p(tstar_pSEXP);
-    Rcpp::traits::input_parameter< Rcpp::Nullable<Rcpp::NumericMatrix> >::type tstar_logw(tstar_logwSEXP);
-    rcpp_result_gen = Rcpp::wrap(gc_loglik_pt(Nlat, alpha, lambda, T, demes, founding, tstar_p, tstar_logw));
+    Rcpp::traits::input_parameter< double >::type intro_t_p(intro_t_pSEXP);
+    Rcpp::traits::input_parameter< Rcpp::Nullable<Rcpp::NumericMatrix> >::type intro_t_logw(intro_t_logwSEXP);
+    rcpp_result_gen = Rcpp::wrap(gc_loglik_pt(Nlat, alpha, lambda, T, demes, founding, intro_t_p, intro_t_logw));
     return rcpp_result_gen;
 END_RCPP
 }
-// gc_tstar_negbin_logw
-Rcpp::NumericVector gc_tstar_negbin_logw(int T, int tmin, double mu, double r);
-RcppExport SEXP _GeneCastR_gc_tstar_negbin_logw(SEXP TSEXP, SEXP tminSEXP, SEXP muSEXP, SEXP rSEXP) {
+// gc_intro_t_negbin_logw
+Rcpp::NumericVector gc_intro_t_negbin_logw(int T, int tmin, double mu, double r);
+RcppExport SEXP _genecastR_gc_intro_t_negbin_logw(SEXP TSEXP, SEXP tminSEXP, SEXP muSEXP, SEXP rSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -75,13 +75,13 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< int >::type tmin(tminSEXP);
     Rcpp::traits::input_parameter< double >::type mu(muSEXP);
     Rcpp::traits::input_parameter< double >::type r(rSEXP);
-    rcpp_result_gen = Rcpp::wrap(gc_tstar_negbin_logw(T, tmin, mu, r));
+    rcpp_result_gen = Rcpp::wrap(gc_intro_t_negbin_logw(T, tmin, mu, r));
     return rcpp_result_gen;
 END_RCPP
 }
-// gc_tstar_pt
-Rcpp::NumericMatrix gc_tstar_pt(Rcpp::IntegerVector Nlat, double alpha, Rcpp::NumericVector lambda, int T, Rcpp::List demes, int founding, double tstar_p, Rcpp::Nullable<Rcpp::NumericMatrix> tstar_logw);
-RcppExport SEXP _GeneCastR_gc_tstar_pt(SEXP NlatSEXP, SEXP alphaSEXP, SEXP lambdaSEXP, SEXP TSEXP, SEXP demesSEXP, SEXP foundingSEXP, SEXP tstar_pSEXP, SEXP tstar_logwSEXP) {
+// gc_intro_t_pt
+Rcpp::NumericMatrix gc_intro_t_pt(Rcpp::IntegerVector Nlat, double alpha, Rcpp::NumericVector lambda, int T, Rcpp::List demes, int founding, double intro_t_p, Rcpp::Nullable<Rcpp::NumericMatrix> intro_t_logw);
+RcppExport SEXP _genecastR_gc_intro_t_pt(SEXP NlatSEXP, SEXP alphaSEXP, SEXP lambdaSEXP, SEXP TSEXP, SEXP demesSEXP, SEXP foundingSEXP, SEXP intro_t_pSEXP, SEXP intro_t_logwSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -91,15 +91,15 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< int >::type T(TSEXP);
     Rcpp::traits::input_parameter< Rcpp::List >::type demes(demesSEXP);
     Rcpp::traits::input_parameter< int >::type founding(foundingSEXP);
-    Rcpp::traits::input_parameter< double >::type tstar_p(tstar_pSEXP);
-    Rcpp::traits::input_parameter< Rcpp::Nullable<Rcpp::NumericMatrix> >::type tstar_logw(tstar_logwSEXP);
-    rcpp_result_gen = Rcpp::wrap(gc_tstar_pt(Nlat, alpha, lambda, T, demes, founding, tstar_p, tstar_logw));
+    Rcpp::traits::input_parameter< double >::type intro_t_p(intro_t_pSEXP);
+    Rcpp::traits::input_parameter< Rcpp::Nullable<Rcpp::NumericMatrix> >::type intro_t_logw(intro_t_logwSEXP);
+    rcpp_result_gen = Rcpp::wrap(gc_intro_t_pt(Nlat, alpha, lambda, T, demes, founding, intro_t_p, intro_t_logw));
     return rcpp_result_gen;
 END_RCPP
 }
 // gc_band_stats
 Rcpp::List gc_band_stats(int N, double alpha, double lambda);
-RcppExport SEXP _GeneCastR_gc_band_stats(SEXP NSEXP, SEXP alphaSEXP, SEXP lambdaSEXP) {
+RcppExport SEXP _genecastR_gc_band_stats(SEXP NSEXP, SEXP alphaSEXP, SEXP lambdaSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -111,8 +111,8 @@ BEGIN_RCPP
 END_RCPP
 }
 // gc_project_pt
-Rcpp::List gc_project_pt(Rcpp::NumericMatrix Z, Rcpp::NumericVector U, Rcpp::NumericVector NU, int M, int T, int H, Rcpp::List demes, Rcpp::NumericVector thresholds, int nbins, int founding, double tstar_p, Rcpp::Nullable<Rcpp::NumericVector> tstar_haz);
-RcppExport SEXP _GeneCastR_gc_project_pt(SEXP ZSEXP, SEXP USEXP, SEXP NUSEXP, SEXP MSEXP, SEXP TSEXP, SEXP HSEXP, SEXP demesSEXP, SEXP thresholdsSEXP, SEXP nbinsSEXP, SEXP foundingSEXP, SEXP tstar_pSEXP, SEXP tstar_hazSEXP) {
+Rcpp::List gc_project_pt(Rcpp::NumericMatrix Z, Rcpp::NumericVector U, Rcpp::NumericVector NU, int M, int T, int H, Rcpp::List demes, Rcpp::NumericVector thresholds, int nbins, int founding, double intro_t_p, Rcpp::Nullable<Rcpp::NumericVector> intro_t_haz);
+RcppExport SEXP _genecastR_gc_project_pt(SEXP ZSEXP, SEXP USEXP, SEXP NUSEXP, SEXP MSEXP, SEXP TSEXP, SEXP HSEXP, SEXP demesSEXP, SEXP thresholdsSEXP, SEXP nbinsSEXP, SEXP foundingSEXP, SEXP intro_t_pSEXP, SEXP intro_t_hazSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -126,15 +126,15 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< Rcpp::NumericVector >::type thresholds(thresholdsSEXP);
     Rcpp::traits::input_parameter< int >::type nbins(nbinsSEXP);
     Rcpp::traits::input_parameter< int >::type founding(foundingSEXP);
-    Rcpp::traits::input_parameter< double >::type tstar_p(tstar_pSEXP);
-    Rcpp::traits::input_parameter< Rcpp::Nullable<Rcpp::NumericVector> >::type tstar_haz(tstar_hazSEXP);
-    rcpp_result_gen = Rcpp::wrap(gc_project_pt(Z, U, NU, M, T, H, demes, thresholds, nbins, founding, tstar_p, tstar_haz));
+    Rcpp::traits::input_parameter< double >::type intro_t_p(intro_t_pSEXP);
+    Rcpp::traits::input_parameter< Rcpp::Nullable<Rcpp::NumericVector> >::type intro_t_haz(intro_t_hazSEXP);
+    rcpp_result_gen = Rcpp::wrap(gc_project_pt(Z, U, NU, M, T, H, demes, thresholds, nbins, founding, intro_t_p, intro_t_haz));
     return rcpp_result_gen;
 END_RCPP
 }
 // gc_mwg_run
-Rcpp::List gc_mwg_run(Rcpp::List demes, int M, int T, int n_iter, int warm, Rcpp::NumericVector z0, double u0, double nu0, double step_z, double step_u, double step_nu, Rcpp::List prior, double target, int founding, double tstar_p, bool shared, int u_mode, bool tstar_negbin, Rcpp::IntegerVector tstar_tmin, Rcpp::NumericVector tstar_mu, double tstar_r0, double tstar_shape_rate, bool tstar_learn_shape, bool tstar_learn_mean, double tstar_mu0, double tstar_logmu_sd, int chain, int refresh);
-RcppExport SEXP _GeneCastR_gc_mwg_run(SEXP demesSEXP, SEXP MSEXP, SEXP TSEXP, SEXP n_iterSEXP, SEXP warmSEXP, SEXP z0SEXP, SEXP u0SEXP, SEXP nu0SEXP, SEXP step_zSEXP, SEXP step_uSEXP, SEXP step_nuSEXP, SEXP priorSEXP, SEXP targetSEXP, SEXP foundingSEXP, SEXP tstar_pSEXP, SEXP sharedSEXP, SEXP u_modeSEXP, SEXP tstar_negbinSEXP, SEXP tstar_tminSEXP, SEXP tstar_muSEXP, SEXP tstar_r0SEXP, SEXP tstar_shape_rateSEXP, SEXP tstar_learn_shapeSEXP, SEXP tstar_learn_meanSEXP, SEXP tstar_mu0SEXP, SEXP tstar_logmu_sdSEXP, SEXP chainSEXP, SEXP refreshSEXP) {
+Rcpp::List gc_mwg_run(Rcpp::List demes, int M, int T, int n_iter, int warm, Rcpp::NumericVector z0, double u0, double nu0, double step_z, double step_u, double step_nu, Rcpp::List prior, double target, int founding, double intro_t_p, bool shared, int u_mode, int nu_mode, int inflow, bool intro_t_negbin, Rcpp::IntegerVector intro_t_tmin, Rcpp::NumericVector intro_t_mu, double intro_t_r0, double intro_t_shape_rate, bool intro_t_learn_shape, bool intro_t_learn_mean, double intro_t_mu0, double intro_t_logmu_sd, int chain, int refresh);
+RcppExport SEXP _genecastR_gc_mwg_run(SEXP demesSEXP, SEXP MSEXP, SEXP TSEXP, SEXP n_iterSEXP, SEXP warmSEXP, SEXP z0SEXP, SEXP u0SEXP, SEXP nu0SEXP, SEXP step_zSEXP, SEXP step_uSEXP, SEXP step_nuSEXP, SEXP priorSEXP, SEXP targetSEXP, SEXP foundingSEXP, SEXP intro_t_pSEXP, SEXP sharedSEXP, SEXP u_modeSEXP, SEXP nu_modeSEXP, SEXP inflowSEXP, SEXP intro_t_negbinSEXP, SEXP intro_t_tminSEXP, SEXP intro_t_muSEXP, SEXP intro_t_r0SEXP, SEXP intro_t_shape_rateSEXP, SEXP intro_t_learn_shapeSEXP, SEXP intro_t_learn_meanSEXP, SEXP intro_t_mu0SEXP, SEXP intro_t_logmu_sdSEXP, SEXP chainSEXP, SEXP refreshSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -152,27 +152,29 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< Rcpp::List >::type prior(priorSEXP);
     Rcpp::traits::input_parameter< double >::type target(targetSEXP);
     Rcpp::traits::input_parameter< int >::type founding(foundingSEXP);
-    Rcpp::traits::input_parameter< double >::type tstar_p(tstar_pSEXP);
+    Rcpp::traits::input_parameter< double >::type intro_t_p(intro_t_pSEXP);
     Rcpp::traits::input_parameter< bool >::type shared(sharedSEXP);
     Rcpp::traits::input_parameter< int >::type u_mode(u_modeSEXP);
-    Rcpp::traits::input_parameter< bool >::type tstar_negbin(tstar_negbinSEXP);
-    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type tstar_tmin(tstar_tminSEXP);
-    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type tstar_mu(tstar_muSEXP);
-    Rcpp::traits::input_parameter< double >::type tstar_r0(tstar_r0SEXP);
-    Rcpp::traits::input_parameter< double >::type tstar_shape_rate(tstar_shape_rateSEXP);
-    Rcpp::traits::input_parameter< bool >::type tstar_learn_shape(tstar_learn_shapeSEXP);
-    Rcpp::traits::input_parameter< bool >::type tstar_learn_mean(tstar_learn_meanSEXP);
-    Rcpp::traits::input_parameter< double >::type tstar_mu0(tstar_mu0SEXP);
-    Rcpp::traits::input_parameter< double >::type tstar_logmu_sd(tstar_logmu_sdSEXP);
+    Rcpp::traits::input_parameter< int >::type nu_mode(nu_modeSEXP);
+    Rcpp::traits::input_parameter< int >::type inflow(inflowSEXP);
+    Rcpp::traits::input_parameter< bool >::type intro_t_negbin(intro_t_negbinSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type intro_t_tmin(intro_t_tminSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type intro_t_mu(intro_t_muSEXP);
+    Rcpp::traits::input_parameter< double >::type intro_t_r0(intro_t_r0SEXP);
+    Rcpp::traits::input_parameter< double >::type intro_t_shape_rate(intro_t_shape_rateSEXP);
+    Rcpp::traits::input_parameter< bool >::type intro_t_learn_shape(intro_t_learn_shapeSEXP);
+    Rcpp::traits::input_parameter< bool >::type intro_t_learn_mean(intro_t_learn_meanSEXP);
+    Rcpp::traits::input_parameter< double >::type intro_t_mu0(intro_t_mu0SEXP);
+    Rcpp::traits::input_parameter< double >::type intro_t_logmu_sd(intro_t_logmu_sdSEXP);
     Rcpp::traits::input_parameter< int >::type chain(chainSEXP);
     Rcpp::traits::input_parameter< int >::type refresh(refreshSEXP);
-    rcpp_result_gen = Rcpp::wrap(gc_mwg_run(demes, M, T, n_iter, warm, z0, u0, nu0, step_z, step_u, step_nu, prior, target, founding, tstar_p, shared, u_mode, tstar_negbin, tstar_tmin, tstar_mu, tstar_r0, tstar_shape_rate, tstar_learn_shape, tstar_learn_mean, tstar_mu0, tstar_logmu_sd, chain, refresh));
+    rcpp_result_gen = Rcpp::wrap(gc_mwg_run(demes, M, T, n_iter, warm, z0, u0, nu0, step_z, step_u, step_nu, prior, target, founding, intro_t_p, shared, u_mode, nu_mode, inflow, intro_t_negbin, intro_t_tmin, intro_t_mu, intro_t_r0, intro_t_shape_rate, intro_t_learn_shape, intro_t_learn_mean, intro_t_mu0, intro_t_logmu_sd, chain, refresh));
     return rcpp_result_gen;
 END_RCPP
 }
 // gc_times_pt
-Rcpp::List gc_times_pt(Rcpp::NumericMatrix Z, Rcpp::NumericVector U, Rcpp::NumericVector NU, int M, int T, Rcpp::List demes, int n_paths, bool joint, int founding, double tstar_p, Rcpp::Nullable<Rcpp::NumericVector> tstar_haz);
-RcppExport SEXP _GeneCastR_gc_times_pt(SEXP ZSEXP, SEXP USEXP, SEXP NUSEXP, SEXP MSEXP, SEXP TSEXP, SEXP demesSEXP, SEXP n_pathsSEXP, SEXP jointSEXP, SEXP foundingSEXP, SEXP tstar_pSEXP, SEXP tstar_hazSEXP) {
+Rcpp::List gc_times_pt(Rcpp::NumericMatrix Z, Rcpp::NumericVector U, Rcpp::NumericVector NU, int M, int T, Rcpp::List demes, int n_paths, bool joint, int founding, double intro_t_p, Rcpp::Nullable<Rcpp::NumericVector> intro_t_haz);
+RcppExport SEXP _genecastR_gc_times_pt(SEXP ZSEXP, SEXP USEXP, SEXP NUSEXP, SEXP MSEXP, SEXP TSEXP, SEXP demesSEXP, SEXP n_pathsSEXP, SEXP jointSEXP, SEXP foundingSEXP, SEXP intro_t_pSEXP, SEXP intro_t_hazSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -185,15 +187,15 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< int >::type n_paths(n_pathsSEXP);
     Rcpp::traits::input_parameter< bool >::type joint(jointSEXP);
     Rcpp::traits::input_parameter< int >::type founding(foundingSEXP);
-    Rcpp::traits::input_parameter< double >::type tstar_p(tstar_pSEXP);
-    Rcpp::traits::input_parameter< Rcpp::Nullable<Rcpp::NumericVector> >::type tstar_haz(tstar_hazSEXP);
-    rcpp_result_gen = Rcpp::wrap(gc_times_pt(Z, U, NU, M, T, demes, n_paths, joint, founding, tstar_p, tstar_haz));
+    Rcpp::traits::input_parameter< double >::type intro_t_p(intro_t_pSEXP);
+    Rcpp::traits::input_parameter< Rcpp::Nullable<Rcpp::NumericVector> >::type intro_t_haz(intro_t_hazSEXP);
+    rcpp_result_gen = Rcpp::wrap(gc_times_pt(Z, U, NU, M, T, demes, n_paths, joint, founding, intro_t_p, intro_t_haz));
     return rcpp_result_gen;
 END_RCPP
 }
 // gc_toolchain
 Rcpp::List gc_toolchain();
-RcppExport SEXP _GeneCastR_gc_toolchain() {
+RcppExport SEXP _genecastR_gc_toolchain() {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -203,21 +205,21 @@ END_RCPP
 }
 
 static const R_CallMethodDef CallEntries[] = {
-    {"_GeneCastR_gc_kernel", (DL_FUNC) &_GeneCastR_gc_kernel, 2},
-    {"_GeneCastR_gc_poisson_row", (DL_FUNC) &_GeneCastR_gc_poisson_row, 2},
-    {"_GeneCastR_gc_emission", (DL_FUNC) &_GeneCastR_gc_emission, 3},
-    {"_GeneCastR_gc_loglik_pt", (DL_FUNC) &_GeneCastR_gc_loglik_pt, 8},
-    {"_GeneCastR_gc_tstar_negbin_logw", (DL_FUNC) &_GeneCastR_gc_tstar_negbin_logw, 4},
-    {"_GeneCastR_gc_tstar_pt", (DL_FUNC) &_GeneCastR_gc_tstar_pt, 8},
-    {"_GeneCastR_gc_band_stats", (DL_FUNC) &_GeneCastR_gc_band_stats, 3},
-    {"_GeneCastR_gc_project_pt", (DL_FUNC) &_GeneCastR_gc_project_pt, 12},
-    {"_GeneCastR_gc_mwg_run", (DL_FUNC) &_GeneCastR_gc_mwg_run, 28},
-    {"_GeneCastR_gc_times_pt", (DL_FUNC) &_GeneCastR_gc_times_pt, 11},
-    {"_GeneCastR_gc_toolchain", (DL_FUNC) &_GeneCastR_gc_toolchain, 0},
+    {"_genecastR_gc_kernel", (DL_FUNC) &_genecastR_gc_kernel, 2},
+    {"_genecastR_gc_poisson_row", (DL_FUNC) &_genecastR_gc_poisson_row, 2},
+    {"_genecastR_gc_emission", (DL_FUNC) &_genecastR_gc_emission, 3},
+    {"_genecastR_gc_loglik_pt", (DL_FUNC) &_genecastR_gc_loglik_pt, 8},
+    {"_genecastR_gc_intro_t_negbin_logw", (DL_FUNC) &_genecastR_gc_intro_t_negbin_logw, 4},
+    {"_genecastR_gc_intro_t_pt", (DL_FUNC) &_genecastR_gc_intro_t_pt, 8},
+    {"_genecastR_gc_band_stats", (DL_FUNC) &_genecastR_gc_band_stats, 3},
+    {"_genecastR_gc_project_pt", (DL_FUNC) &_genecastR_gc_project_pt, 12},
+    {"_genecastR_gc_mwg_run", (DL_FUNC) &_genecastR_gc_mwg_run, 30},
+    {"_genecastR_gc_times_pt", (DL_FUNC) &_genecastR_gc_times_pt, 11},
+    {"_genecastR_gc_toolchain", (DL_FUNC) &_genecastR_gc_toolchain, 0},
     {NULL, NULL, 0}
 };
 
-RcppExport void R_init_GeneCastR(DllInfo *dll) {
+RcppExport void R_init_genecastR(DllInfo *dll) {
     R_registerRoutines(dll, NULL, CallEntries, NULL, NULL);
     R_useDynamicSymbols(dll, FALSE);
 }

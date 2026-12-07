@@ -18,7 +18,7 @@ gc_nlat <- function(z, M) {
 
 #' Per-step selection coefficient from the per-unit-time log growth advantage
 #'
-#' With `u = log(1 + A)` and `A` the advantage per unit time, a step of
+#' With `u = log(1 + S)` and `S` the advantage per unit time, a step of
 #' `1/M` carries `alpha = exp(u / M) - 1`.
 #'
 #' @param u Log growth advantage per unit time.

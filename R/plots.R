@@ -60,15 +60,28 @@
   if (!anyNA(n)) demes[order(n)] else demes[order(demes)]
 }
 
+## Integer-year axis breaks.  The default breaks put five labels under a
+## facet panel less than two inches wide, so neighbouring panels ran their
+## tick labels into one another ("2010.02012.52015.0...").
+.year_breaks <- function(lim) {
+  b <- pretty(lim, n = 4L)
+  keep <- b >= lim[1L] & b <= lim[2L] & b == round(b)
+  if (sum(keep) >= 2L) b[keep] else b[b >= lim[1L] & b <= lim[2L]]
+}
+
 .panels <- function(pr, by = c("name", "p_present", "p_alive"),
-                    extra = NULL) {
+                    extra = NULL, annotate = TRUE) {
   by <- match.arg(by)
   dm <- pr$demes
   ord <- switch(by,
     name      = .deme_order(dm$deme),
     p_present = dm$deme[order(-dm$p_present_final)],
     p_alive   = dm$deme[order(dm$p_alive_T, -dm$n_nonzero)])
-  lab <- sprintf("%s  (%d/%d non-zero)", dm$deme, dm$n_nonzero, dm$n_surveys)
+  ## `annotate = FALSE` gives the bare deme name, for a figure whose strips
+  ## are too narrow to carry the survey counts without wrapping
+  lab <- if (annotate)
+    sprintf("%s  (%d/%d non-zero)", dm$deme, dm$n_nonzero, dm$n_surveys)
+  else dm$deme
   if (!is.null(extra)) lab <- paste0(lab, extra)
   list(order = ord, labels = stats::setNames(lab, dm$deme))
 }
@@ -138,12 +151,15 @@
 #'   position across every figure; `"p_present"` or `"p_alive"` to sort by
 #'   the quantity instead.
 #' @param inner Also draw the inner band, when those quantiles were computed.
-#' @param present Overlay `P(present | X)` as a dashed line.
+#' @param present Overlay `P(present | X)` as a dashed line. Off by
+#'   default: it shares an axis with the frequency without sharing its
+#'   meaning, which is easy to misread. [gc_plot_present()] draws it on its
+#'   own, with the across-draw quantiles.
 #' @param ncol Facet columns.
 #' @return A ggplot.
 #' @export
 gc_plot_frequency <- function(pr, demes = NULL, inner = TRUE,
-                              present = TRUE, order = "name", ncol = 4L) {
+                              present = FALSE, order = "name", ncol = 4L) {
   .need_ggplot()
   keep <- .subset_demes(pr, demes)
   p <- .panels(pr, by = order)
@@ -151,6 +167,8 @@ gc_plot_frequency <- function(pr, demes = NULL, inner = TRUE,
   cv$deme <- factor(cv$deme, levels = intersect(p$order, keep))
   sv <- pr$surveys[pr$surveys$deme %in% keep, ]
   sv$deme <- factor(sv$deme, levels = levels(cv$deme))
+  ## recomputed, not read off the stored object: see .surv_ci()
+  sv[c("lo", "hi")] <- .surv_ci(sv$x, sv$n)
   w <- .window(pr)
   lo <- .qcol("f_q", min(pr$probs)); hi <- .qcol("f_q", max(pr$probs))
   mid <- if (0.5 %in% pr$probs) .qcol("f_q", 0.5) else NULL
@@ -187,6 +205,7 @@ gc_plot_frequency <- function(pr, demes = NULL, inner = TRUE,
       inherit.aes = FALSE) +
     ggplot2::facet_wrap(~deme, ncol = ncol,
                         labeller = ggplot2::labeller(deme = p$labels)) +
+    ggplot2::scale_x_continuous(breaks = .year_breaks) +
     ggplot2::coord_cartesian(ylim = c(0, 1)) +
     .gc_theme() +
     ggplot2::labs(x = "year", y = "frequency",
@@ -257,6 +276,7 @@ gc_plot_present <- function(pr, demes = NULL, bands = FALSE,
                       inherit.aes = FALSE) +
     ggplot2::facet_wrap(~deme, ncol = ncol,
                         labeller = ggplot2::labeller(deme = p$labels)) +
+    ggplot2::scale_x_continuous(breaks = .year_breaks) +
     ggplot2::coord_cartesian(ylim = c(0, 1)) +
     .gc_theme() +
     ggplot2::labs(x = "year", y = "P(present)",
@@ -313,6 +333,7 @@ gc_plot_exceed <- function(pr, thresholds = NULL, demes = NULL,
                                     name = "P(f > x)") +
     ggplot2::facet_wrap(~deme, ncol = ncol,
                         labeller = ggplot2::labeller(deme = p$labels)) +
+    ggplot2::scale_x_continuous(breaks = .year_breaks) +
     ggplot2::coord_cartesian(ylim = c(0, 1)) +
     .gc_theme() +
     ggplot2::labs(x = "year", y = "probability",
@@ -350,13 +371,10 @@ gc_plot_times <- function(pr, type = c("cdf", "pmf"),
          call. = FALSE)
   keep <- .subset_demes(pr, demes)
   dm <- pr$demes
-  ## T_est is the start of the excursion that produced the first detected
-  ## count, so the reference a reader needs is that detection, not survival
-  ## to T.  A deme that was never detected has no T_est at all.
-  extra <- if (have_test && which != "tfirst")
-    ifelse(is.na(dm$cut_time), "   never detected",
-           sprintf("   first seen %.0f", dm$cut_time)) else NULL
-  p <- .panels(pr, by = order, extra = extra)
+  ## strips carry the deme name only: the first detection is already drawn
+  ## as the dashed rule, and a deme with no rule is one never detected, so
+  ## spelling either out in the label only made it wrap
+  p <- .panels(pr, by = order, annotate = FALSE)
   cv <- pr$curves[pr$curves$deme %in% keep & pr$curves$phase == "smoothed", ]
   lv <- intersect(p$order, keep)
   M <- pr$settings$M
@@ -388,6 +406,7 @@ gc_plot_times <- function(pr, type = c("cdf", "pmf"),
     ggplot2::facet_wrap(~deme, ncol = ncol,
       labeller = ggplot2::labeller(deme = p$labels),
       scales = if (type == "pmf") "free_y" else "fixed") +
+    ggplot2::scale_x_continuous(breaks = .year_breaks) +
     (if (type == "cdf") ggplot2::coord_cartesian(ylim = c(0, 1)) else NULL) +
     .gc_theme() +
     ggplot2::labs(x = "year",
@@ -433,10 +452,11 @@ gc_plot_joint <- function(pr, demes = NULL, ncol = 4L) {
   }))
   if (is.null(df)) stop("no sampled paths survived to T", call. = FALSE)
   ord <- .deme_order(dm$deme[idx])
+  ## the deme and the one number this figure is read for; the survey counts
+  ## and P(alive) are in `pr$demes` and only made the strip wrap
   lab <- stats::setNames(
-    sprintf("%s  (%d/%d)   P(alive) %.2f   diagonal %.0f%%",
-            dm$deme[idx], dm$n_nonzero[idx], dm$n_surveys[idx],
-            dm$p_alive_T[idx], 100 * share), dm$deme[idx])
+    sprintf("%s   diagonal %.0f%%", dm$deme[idx], 100 * share),
+    dm$deme[idx])
   df$deme <- factor(df$deme, levels = ord)
 
   ggplot2::ggplot(df, ggplot2::aes(.data$tf, .data$te, fill = .data$p)) +
@@ -445,6 +465,8 @@ gc_plot_joint <- function(pr, demes = NULL, ncol = 4L) {
                          linewidth = .35, linetype = 2) +
     ggplot2::facet_wrap(~deme, ncol = ncol,
                         labeller = ggplot2::labeller(deme = lab)) +
+    ggplot2::scale_x_continuous(breaks = .year_breaks) +
+    ggplot2::scale_y_continuous(breaks = .year_breaks) +
     ggplot2::scale_fill_viridis_c(option = "magma", direction = -1,
                                   trans = "sqrt",
                                   name = "density\nper unit time\u00b2") +
@@ -517,7 +539,7 @@ gc_plot_hist <- function(fit, vars = NULL,
                          ncol = 2L) {
   .need_ggplot()
   if (is.null(vars))
-    vars <- c("u", "A", "nu", .neff_var(fit$control), "sigma")
+    vars <- c("u", "S", "nu", .neff_var(fit$control), "sigma")
   vars <- .expand_vars(fit, vars)
   long <- .long_draws(fit, vars)
   rh <- posterior::summarise_draws(
@@ -708,6 +730,7 @@ gc_plot_data <- function(x, demes = NULL, order = "name", ncol = 4L,
   }
 
   sv <- d$surveys[d$surveys$deme %in% keep, ]
+  sv[c("lo", "hi")] <- .surv_ci(sv$x, sv$n)
   p <- .data_panels(sv, by = order)
   sv$deme <- factor(sv$deme, levels = intersect(p$order, keep))
 
@@ -720,6 +743,7 @@ gc_plot_data <- function(x, demes = NULL, order = "name", ncol = 4L,
       size = .18, linewidth = .35, colour = .COL[["ink"]]) +
     ggplot2::facet_wrap(~deme, ncol = ncol,
                         labeller = ggplot2::labeller(deme = p$labels)) +
+    ggplot2::scale_x_continuous(breaks = .year_breaks) +
     ggplot2::coord_cartesian(ylim = c(0, 1)) +
     .gc_theme() +
     ggplot2::labs(x = "year", y = "frequency",

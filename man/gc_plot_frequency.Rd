@@ -9,7 +9,7 @@ gc_plot_frequency(
   pr,
   demes = NULL,
   inner = TRUE,
-  present = TRUE,
+  present = FALSE,
   order = "name",
   ncol = 4L
 )
@@ -23,7 +23,10 @@ gc_plot_frequency(
 
 \item{inner}{Also draw the inner band, when those quantiles were computed.}
 
-\item{present}{Overlay \code{P(present | X)} as a dashed line.}
+\item{present}{Overlay \code{P(present | X)} as a dashed line. Off by
+default: it shares an axis with the frequency without sharing its
+meaning, which is easy to misread. \code{\link[=gc_plot_present]{gc_plot_present()}} draws it on its
+own, with the across-draw quantiles.}
 
 \item{order}{Facet order: \code{"name"} (the default, alphabetical, or numeric
 where the names are numbers) so that a deme keeps the same panel

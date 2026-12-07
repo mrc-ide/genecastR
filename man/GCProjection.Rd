@@ -72,7 +72,7 @@ missing information.
     \item{\code{curves}}{One row per deme and step; see the class documentation.}
 
     \item{\code{demes}}{One row per deme, for what has no time index. Carries
-\code{p_tstar_beyond}, the posterior probability that the variant had
+\code{p_intro_t_beyond}, the posterior probability that the variant had
 not reached THAT deme within the record, given its own surveys --
 zero under the uniform prior on \verb{t*}, and zero for any deme ever
 seen positive. Not to be confused with the fit's

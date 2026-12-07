@@ -31,9 +31,13 @@
 #'
 #' @section Caveats worth reading first:
 #' `nu` is an arrival rate *conditional on the deme being empty*, not a
-#' rate of gene flow. `t*` has no prior support beyond the observation window,
-#' so projected presence is biased low in never-detected demes. `nu` and `A`
-#' are shared across demes. Nothing here corrects for the ascertainment that
+#' rate of gene flow. Under the default negative binomial law `t*` has mass
+#' beyond the observation window -- that is what `p_intro_t_beyond` reports --
+#' and it is carried into the projection at the same hazard, so how fast a
+#' never-detected deme is reached during the horizon is set by the arrival
+#' prior rather than by the surveys; under `intro_t = "uniform"` there is no
+#' support beyond the window at all and projected presence in those demes is
+#' biased low. `nu` and `S` are shared across demes. Nothing here corrects for the ascertainment that
 #' selects which demes enter a panel.
 "_PACKAGE"
 
@@ -46,6 +50,6 @@
 #' @importFrom rlang .data
 #' @importFrom stats qbeta
 #' @importFrom utils read.csv
-#' @useDynLib GeneCastR, .registration = TRUE
+#' @useDynLib genecastR, .registration = TRUE
 ## usethis namespace: end
 NULL

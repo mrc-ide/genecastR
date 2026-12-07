@@ -10,7 +10,7 @@
 #' @keywords internal
 #' @export
 gc_kernel <- function(N, alpha) {
-    .Call(`_GeneCastR_gc_kernel`, N, alpha)
+    .Call(`_genecastR_gc_kernel`, N, alpha)
 }
 
 #' Poisson arrival row for the empty state
@@ -22,7 +22,7 @@ gc_kernel <- function(N, alpha) {
 #' @keywords internal
 #' @export
 gc_poisson_row <- function(N, lambda) {
-    .Call(`_GeneCastR_gc_poisson_row`, N, lambda)
+    .Call(`_genecastR_gc_poisson_row`, N, lambda)
 }
 
 #' Binomial emission over the lattice
@@ -33,7 +33,7 @@ gc_poisson_row <- function(N, lambda) {
 #' @keywords internal
 #' @export
 gc_emission <- function(N, x, n) {
-    .Call(`_GeneCastR_gc_emission`, N, x, n)
+    .Call(`_genecastR_gc_emission`, N, x, n)
 }
 
 #' Per-deme log-likelihood, introduction time marginalised
@@ -47,7 +47,7 @@ gc_emission <- function(N, x, n) {
 #' @param founding `0` for a single copy deposited at `t*`, `1` for a
 #'   Poisson draw, which makes `t*` the step from which the arrival rate is
 #'   positive rather than the arrival itself.
-#' @param tstar_p Per-step founding hazard. Non-positive keeps the uniform
+#' @param intro_t_p Per-step founding hazard. Non-positive keeps the uniform
 #'   prior on `t*`, under which the deme is founded inside the window with
 #'   probability one. A positive value makes `t*` geometric, so arrival may
 #'   fall beyond the record.
@@ -55,8 +55,8 @@ gc_emission <- function(N, x, n) {
 #'   and integrated out.
 #' @keywords internal
 #' @export
-gc_loglik_pt <- function(Nlat, alpha, lambda, T, demes, founding = 0L, tstar_p = -1.0, tstar_logw = NULL) {
-    .Call(`_GeneCastR_gc_loglik_pt`, Nlat, alpha, lambda, T, demes, founding, tstar_p, tstar_logw)
+gc_loglik_pt <- function(Nlat, alpha, lambda, T, demes, founding = 0L, intro_t_p = -1.0, intro_t_logw = NULL) {
+    .Call(`_genecastR_gc_loglik_pt`, Nlat, alpha, lambda, T, demes, founding, intro_t_p, intro_t_logw)
 }
 
 #' Log-weights for a shifted negative binomial introduction time
@@ -75,8 +75,8 @@ gc_loglik_pt <- function(Nlat, alpha, lambda, T, demes, founding = 0L, tstar_p =
 #'   `log p(t* > T)`.
 #' @keywords internal
 #' @export
-gc_tstar_negbin_logw <- function(T, tmin, mu, r) {
-    .Call(`_GeneCastR_gc_tstar_negbin_logw`, T, tmin, mu, r)
+gc_intro_t_negbin_logw <- function(T, tmin, mu, r) {
+    .Call(`_genecastR_gc_intro_t_negbin_logw`, T, tmin, mu, r)
 }
 
 #' Posterior over the introduction time, for one parameter draw
@@ -92,8 +92,8 @@ gc_tstar_negbin_logw <- function(T, tmin, mu, r) {
 #'   The row sums to one. Under the uniform prior that last column is zero.
 #' @keywords internal
 #' @export
-gc_tstar_pt <- function(Nlat, alpha, lambda, T, demes, founding = 0L, tstar_p = -1.0, tstar_logw = NULL) {
-    .Call(`_GeneCastR_gc_tstar_pt`, Nlat, alpha, lambda, T, demes, founding, tstar_p, tstar_logw)
+gc_intro_t_pt <- function(Nlat, alpha, lambda, T, demes, founding = 0L, intro_t_p = -1.0, intro_t_logw = NULL) {
+    .Call(`_genecastR_gc_intro_t_pt`, Nlat, alpha, lambda, T, demes, founding, intro_t_p, intro_t_logw)
 }
 
 #' Banded kernel statistics
@@ -108,7 +108,7 @@ gc_tstar_pt <- function(Nlat, alpha, lambda, T, demes, founding = 0L, tstar_p = 
 #' @keywords internal
 #' @export
 gc_band_stats <- function(N, alpha, lambda) {
-    .Call(`_GeneCastR_gc_band_stats`, N, alpha, lambda)
+    .Call(`_genecastR_gc_band_stats`, N, alpha, lambda)
 }
 
 #' Smoothed and projected quantities, averaged over posterior draws
@@ -122,7 +122,7 @@ gc_band_stats <- function(N, alpha, lambda) {
 #' @param thresholds Frequencies at which exceedance is reported.
 #' @param nbins Bins for the frequency density.
 #' @param founding `0` for a single copy at `t*`, `1` for a Poisson draw.
-#' @param tstar_p Per-step founding hazard; non-positive keeps the uniform
+#' @param intro_t_p Per-step founding hazard; non-positive keeps the uniform
 #'   prior. A positive value lets arrival postdate the record, and the
 #'   un-founded mass is carried into the projection at the same hazard.
 #' @return A list with `pres` (the posterior mean presence probability),
@@ -131,8 +131,8 @@ gc_band_stats <- function(N, alpha, lambda) {
 #'   zero) and `exceed`.
 #' @keywords internal
 #' @export
-gc_project_pt <- function(Z, U, NU, M, T, H, demes, thresholds, nbins, founding = 0L, tstar_p = -1.0, tstar_haz = NULL) {
-    .Call(`_GeneCastR_gc_project_pt`, Z, U, NU, M, T, H, demes, thresholds, nbins, founding, tstar_p, tstar_haz)
+gc_project_pt <- function(Z, U, NU, M, T, H, demes, thresholds, nbins, founding = 0L, intro_t_p = -1.0, intro_t_haz = NULL) {
+    .Call(`_genecastR_gc_project_pt`, Z, U, NU, M, T, H, demes, thresholds, nbins, founding, intro_t_p, intro_t_haz)
 }
 
 #' Blocked Metropolis-within-Gibbs for the Poisson model with t*
@@ -157,8 +157,8 @@ gc_project_pt <- function(Z, U, NU, M, T, H, demes, thresholds, nbins, founding 
 #'   was evaluated.
 #' @keywords internal
 #' @export
-gc_mwg_run <- function(demes, M, T, n_iter, warm, z0, u0, nu0, step_z, step_u, step_nu, prior, target, founding = 0L, tstar_p = -1.0, shared = FALSE, u_mode = 0L, tstar_negbin = FALSE, tstar_tmin = as.integer( c()), tstar_mu = as.numeric( c()), tstar_r0 = 1.0, tstar_shape_rate = 1.0, tstar_learn_shape = TRUE, tstar_learn_mean = FALSE, tstar_mu0 = 0.0, tstar_logmu_sd = 0.5, chain = 1L, refresh = 0L) {
-    .Call(`_GeneCastR_gc_mwg_run`, demes, M, T, n_iter, warm, z0, u0, nu0, step_z, step_u, step_nu, prior, target, founding, tstar_p, shared, u_mode, tstar_negbin, tstar_tmin, tstar_mu, tstar_r0, tstar_shape_rate, tstar_learn_shape, tstar_learn_mean, tstar_mu0, tstar_logmu_sd, chain, refresh)
+gc_mwg_run <- function(demes, M, T, n_iter, warm, z0, u0, nu0, step_z, step_u, step_nu, prior, target, founding = 0L, intro_t_p = -1.0, shared = FALSE, u_mode = 0L, nu_mode = 0L, inflow = 0L, intro_t_negbin = FALSE, intro_t_tmin = as.integer( c()), intro_t_mu = as.numeric( c()), intro_t_r0 = 1.0, intro_t_shape_rate = 1.0, intro_t_learn_shape = TRUE, intro_t_learn_mean = FALSE, intro_t_mu0 = 0.0, intro_t_logmu_sd = 0.5, chain = 1L, refresh = 0L) {
+    .Call(`_genecastR_gc_mwg_run`, demes, M, T, n_iter, warm, z0, u0, nu0, step_z, step_u, step_nu, prior, target, founding, intro_t_p, shared, u_mode, nu_mode, inflow, intro_t_negbin, intro_t_tmin, intro_t_mu, intro_t_r0, intro_t_shape_rate, intro_t_learn_shape, intro_t_learn_mean, intro_t_mu0, intro_t_logmu_sd, chain, refresh)
 }
 
 #' Introduction and establishment times, from sampled paths
@@ -171,7 +171,7 @@ gc_mwg_run <- function(demes, M, T, n_iter, warm, z0, u0, nu0, step_z, step_u, s
 #' @param n_paths Paths drawn per deme per draw.
 #' @param joint Also return the joint distribution of the two times.
 #' @param founding `0` for a single copy at `t*`, `1` for a Poisson draw.
-#' @param tstar_p Per-step founding hazard; non-positive keeps the uniform
+#' @param intro_t_p Per-step founding hazard; non-positive keeps the uniform
 #'   prior. Under a geometric `t*` a path may still be un-founded at `T`,
 #'   in which case it contributes to neither time and the rows of
 #'   `pmf_tfirst` sum to less than one.
@@ -188,8 +188,8 @@ gc_mwg_run <- function(demes, M, T, n_iter, warm, z0, u0, nu0, step_z, step_u, s
 #'   lineage present at `T` is the one that originally arrived.
 #' @keywords internal
 #' @export
-gc_times_pt <- function(Z, U, NU, M, T, demes, n_paths, joint = FALSE, founding = 0L, tstar_p = -1.0, tstar_haz = NULL) {
-    .Call(`_GeneCastR_gc_times_pt`, Z, U, NU, M, T, demes, n_paths, joint, founding, tstar_p, tstar_haz)
+gc_times_pt <- function(Z, U, NU, M, T, demes, n_paths, joint = FALSE, founding = 0L, intro_t_p = -1.0, intro_t_haz = NULL) {
+    .Call(`_genecastR_gc_times_pt`, Z, U, NU, M, T, demes, n_paths, joint, founding, intro_t_p, intro_t_haz)
 }
 
 #' Report the compiled toolchain
@@ -199,6 +199,6 @@ gc_times_pt <- function(Z, U, NU, M, T, demes, n_paths, joint = FALSE, founding 
 #' @export
 #' @keywords internal
 gc_toolchain <- function() {
-    .Call(`_GeneCastR_gc_toolchain`)
+    .Call(`_genecastR_gc_toolchain`)
 }
 

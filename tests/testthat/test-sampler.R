@@ -18,15 +18,16 @@ test_that("the sampler returns the documented shape", {
                   step_z = 0.9, step_u = 0.25, step_nu = 0.6,
                   prior = pr(), target = 0.3)
   ## layout: D effective sizes, then u / mu / log_sigma2 / nu / theta, then
-  ## D per-deme u, then mu_u, sigma_u, and the t* shape and mean offset.  The
-  ## columns a given run does not use are NA rather than absent, so this
-  ## matrix does not change width with the control settings.
-  expect_equal(dim(r$draws), c(60L, 2L * 3L + 9L))
+  ## D per-deme u, then mu_u, sigma_u, the t* shape and mean offset, then D
+  ## per-deme nu and mu_lognu / sigma_lognu.  The columns a given run does
+  ## not use are NA rather than absent, so this matrix does not change width
+  ## with the control settings.
+  expect_equal(dim(r$draws), c(60L, 3L * 3L + 11L))
   expect_named(r$accept, c("z", "u", "nu", "theta", "shape", "mean"))
   expect_named(r$steps, c("z", "u", "nu", "theta", "shape", "mean"))
   expect_true(all(is.finite(r$draws[, seq_len(7L)])))
   expect_true(all(is.na(r$draws[, 8L])))      # theta: t* is uniform here
-  expect_true(all(is.na(r$draws[, 12L:13L]))) # mu_u, sigma_u: A is shared
+  expect_true(all(is.na(r$draws[, 12L:13L]))) # mu_u, sigma_u: S is shared
   expect_true(all(r$draws[, 7L] > 0))          # nu on the natural scale
   expect_true(all(r$accept >= 0 & r$accept <= 1))
   expect_true(all(r$steps > 0))
@@ -100,18 +101,18 @@ test_that("GCFit assembles draws on the reported scales", {
   ## `sigma` is a parameter only when the sizes are hierarchical, which is
   ## not the default, so this asks for it explicitly
   fit <- GCFit$new(d, chains = 2L, iter = 90L, warmup = 30L, seed = 3L,
-                   control = gc_control(neff = "hierarchical",
-                                        tstar = "geometric"), quiet = TRUE)
+                   control = ictl(d, neff = "hierarchical",
+                                        intro_t = "geometric"), quiet = TRUE)
   expect_s3_class(fit$draws, "draws_array")
   expect_equal(posterior::ndraws(fit$draws), 120L)
   expect_equal(posterior::nchains(fit$draws), 2L)
   v <- posterior::variables(fit$draws)
-  expect_true(all(c("u", "A", "nu", "mu", "sigma", "exp_mu",
+  expect_true(all(c("u", "S", "nu", "mu", "sigma", "exp_mu",
                     "N_eff[a]", "N_eff[c]") %in% v))
 
   m <- posterior::as_draws_matrix(fit$draws)
   ## the derived scales are exactly the transformations they claim to be
-  expect_equal(as.numeric(m[, "A"]), expm1(as.numeric(m[, "u"])))
+  expect_equal(as.numeric(m[, "S"]), expm1(as.numeric(m[, "u"])))
   expect_equal(as.numeric(m[, "exp_mu"]), exp(as.numeric(m[, "mu"])))
   expect_equal(as.numeric(m[, "sigma"]),
                exp(as.numeric(m[, "log_sigma2"]) / 2))
@@ -122,23 +123,24 @@ test_that("GCFit assembles draws on the reported scales", {
                   %in% names(s)))
   ## the default t* prior is geometric, so its hazard and the implied
   ## baseline chance of not having been reached are reported too
-  expect_setequal(s$variable, c("u", "A", "nu", "exp_mu", "sigma",
+  expect_setequal(s$variable, c("u", "S", "nu", "exp_mu", "sigma",
                                 "theta", "p_beyond_baseline"))
   expect_setequal(GCFit$new(small(), chains = 1L, iter = 60L, warmup = 20L,
                             seed = 3L, quiet = TRUE,
-                            control = gc_control(tstar = "uniform",
+                            control = ictl(small(), intro_t = "uniform",
                                                  neff = "hierarchical")
                             )$summary()$variable,
-                  c("u", "A", "nu", "exp_mu", "sigma"))
+                  c("u", "S", "nu", "exp_mu", "sigma"))
   expect_equal(nrow(fit$info), 2L)
   expect_true(is.numeric(attr(fit$info, "wall")))
 })
 
-test_that("GCFit$tstar() is a proper distribution per deme", {
+test_that("GCFit$intro_t() is a proper distribution per deme", {
   d <- small()
   fit <- GCFit$new(d, chains = 1L, iter = 60L, warmup = 20L, seed = 4L,
-                   quiet = TRUE)
-  ts <- fit$tstar(n_draws = 10L)
+                   quiet = TRUE,
+            control = ictl(d))
+  ts <- fit$intro_t(n_draws = 10L)
   expect_equal(nrow(ts), d$n_demes * d$T)
   ## under the default geometric prior the in-record mass falls short of
   ## one by exactly the chance the deme has not been reached
@@ -171,7 +173,7 @@ test_that("a geometric t* adds a hazard block that actually moves", {
   r <- gc_mwg_run(d$deme_data(), d$M, d$T, 300L, 100L, rep(log(15), 3L),
                   0.2, 0.005, 0.9, 0.25, 0.6,
                   .prior_list(gc_control(), th_rate = d$span),
-                  0.3, founding = 2L, tstar_p = -expm1(-0.3 / d$M))
+                  0.3, founding = 2L, intro_t_p = -expm1(-0.3 / d$M))
   th <- r$draws[, 8L]
   expect_true(all(is.finite(th)))
   expect_true(all(th > 0))
@@ -180,62 +182,98 @@ test_that("a geometric t* adds a hazard block that actually moves", {
   expect_true(all(log(th) > -8 & log(th) < 3))      # bounds respected
 })
 
-## --- lead_in ---------------------------------------------------------------
+## --- the derived window -----------------------------------------------------
 
-test_that("lead_in re-anchors the window in steps, not time units", {
+test_that("the window is anchored on intro_t_min, in whole steps", {
   d <- small()                                   # M = 4, t0 = 2015 by default
   expect_equal(d$t0, 2015)
-
-  f <- GCFit$new(d, chains = 1L, iter = 20L, warmup = 5L, lead_in = 3L * d$M,
-                 quiet = TRUE)
-  expect_equal(f$data$t0, 2013)                  # three time units, 12 steps
-  expect_equal(f$data$span, 6)
+  f <- GCFit$new(d, chains = 1L, iter = 20L, warmup = 5L, quiet = TRUE,
+                 control = gc_control(intro_t_min = 2013,
+                                      intro_t_mean = 2018))
+  ## t0 lands on intro_t_min, so step 1 is the first step of the window
+  expect_equal(f$data$t0, 2013)
+  expect_equal(f$data$span, 2019 - 2013)
   ## the panel the caller handed over is untouched
   expect_equal(d$t0, 2015)
 })
 
-test_that("lead_in = M reproduces the default window", {
+test_that("every survey still lands on a step after re-anchoring", {
   d <- small()
-  f <- GCFit$new(d, chains = 1L, iter = 20L, warmup = 5L, lead_in = d$M,
-                 quiet = TRUE)
+  f <- GCFit$new(d, chains = 1L, iter = 20L, warmup = 5L, quiet = TRUE,
+                 control = gc_control(intro_t_min = 2011.5,
+                                      intro_t_mean = 2018))
+  st <- f$data$M * (f$data$surveys$time - f$data$t0)
+  expect_equal(st, round(st))
+  expect_true(all(st >= 1))
+  ## and the window reaches at least as far back as asked
+  expect_lte(f$data$t0, 2011.5)
+})
+
+test_that("a window that need not move is left alone", {
+  d <- small()
+  ## intro_t_min at t0 is exactly the window already held
+  f <- GCFit$new(d, chains = 1L, iter = 20L, warmup = 5L, quiet = TRUE,
+                 control = gc_control(intro_t_min = d$t0,
+                                      intro_t_mean = 2019))
   expect_equal(f$data$t0, d$t0)
   expect_equal(f$data$T, d$T)
 })
 
-test_that("lead_in and an explicit t0 give the same fit bit-for-bit", {
+test_that("a per-deme intro_t_min anchors on the earliest of them", {
+  d <- small()
+  dm <- d$demes
+  tmin  <- stats::setNames(rep(2014, length(dm)), dm)
+  tmin[1L] <- 2012
+  tmean <- stats::setNames(rep(2019, length(dm)), dm)
+  f <- GCFit$new(d, chains = 1L, iter = 20L, warmup = 5L, quiet = TRUE,
+                 control = gc_control(intro_t_min = tmin,
+                                      intro_t_mean = tmean))
+  expect_equal(f$data$t0, 2012)
+})
+
+test_that("an explicit t0 and a derived one give the same fit bit-for-bit", {
   dd <- data.frame(
     deme = rep(c("a","b","c"), each = 4L),
     time = rep(2016:2019, 3L),
     x    = c(0L, 1L, 4L, 6L,  0L, 0L, 1L, 2L,  0L, 0L, 0L, 0L),
     n    = rep(30L, 12L))
-  by_t0   <- GCData$new(dd, M = 4L, t0 = 2013)
-  by_lead <- GCData$new(dd, M = 4L)
+  ctl <- gc_control(intro_t_min = 2013, intro_t_mean = 2018)
+  ## 2013 is 12 steps before the first survey at M = 4, so an explicitly
+  ## built window at that origin must match the derived one
+  by_t0 <- GCData$new(dd, M = 4L, t0 = 2013)
+  by_derived <- GCData$new(dd, M = 4L)
   a <- GCFit$new(by_t0, chains = 2L, iter = 60L, warmup = 20L, seed = 5L,
-                 quiet = TRUE)
-  b <- GCFit$new(by_lead, chains = 2L, iter = 60L, warmup = 20L, seed = 5L,
-                 lead_in = 12L, quiet = TRUE)
+                 quiet = TRUE, control = ctl)
+  b <- GCFit$new(by_derived, chains = 2L, iter = 60L, warmup = 20L,
+                 seed = 5L, quiet = TRUE, control = ctl)
+  expect_equal(a$data$t0, b$data$t0)
   expect_equal(a$data$deme_data(), b$data$deme_data())
   expect_equal(as.numeric(posterior::as_draws_matrix(a$draws)),
                as.numeric(posterior::as_draws_matrix(b$draws)))
 })
 
-test_that("lead_in must be a whole number of steps, at least one", {
-  d <- small()
-  expect_error(GCFit$new(d, lead_in = 2.5, quiet = TRUE), "whole number")
-  expect_error(GCFit$new(d, lead_in = 0L, quiet = TRUE), "whole number")
-  expect_error(GCFit$new(d, lead_in = c(4L, 8L), quiet = TRUE), "whole number")
-  ## and the error says what a three-year lead-in would be at this M
-  expect_error(GCFit$new(d, lead_in = 0L, quiet = TRUE), "lead_in = 12")
-})
-
-test_that("a moved lead-in is announced unless quiet", {
+test_that("a moved window is announced unless quiet", {
   d <- small()
   expect_message(
-    GCFit$new(d, chains = 1L, iter = 20L, warmup = 5L, lead_in = 3L * d$M),
-    "t0 moved from 2015 to 2013")
+    GCFit$new(d, chains = 1L, iter = 20L, warmup = 5L,
+              control = gc_control(intro_t_min = 2013,
+                                   intro_t_mean = 2018)),
+    "window anchored on intro_t_min")
   expect_silent(
-    GCFit$new(d, chains = 1L, iter = 20L, warmup = 5L, lead_in = d$M,
-              quiet = TRUE))
+    GCFit$new(d, chains = 1L, iter = 20L, warmup = 5L, quiet = TRUE,
+              control = gc_control(intro_t_min = 2013,
+                                   intro_t_mean = 2018)))
+})
+
+test_that("N_eff banking against its ceiling is warned about", {
+  d <- small()
+  ## a ceiling just above the floor leaves the posterior nowhere to go, so
+  ## it must press on the bound and say so
+  expect_warning(
+    GCFit$new(d, chains = 1L, iter = 60L, warmup = 20L, quiet = TRUE,
+              control = gc_control(intro_t_min = 2013, intro_t_mean = 2018,
+                                   neff_bounds = c(2, 3))),
+    "pressing against the upper bound")
 })
 
 test_that("gc_control names its settings as its arguments do", {
@@ -252,7 +290,7 @@ test_that("gc_control names its settings as its arguments do", {
   expect_equal(pl$th_rate, 5)
 })
 
-test_that("shared is the default for both A and the effective sizes", {
+test_that("shared is the default for both S and the effective sizes", {
   cc <- gc_control()
   expect_identical(cc$selection, "shared")
   expect_identical(cc$neff, "shared")
@@ -260,7 +298,8 @@ test_that("shared is the default for both A and the effective sizes", {
 
 test_that("a default fit reports one effective size and no sigma", {
   d <- small()
-  f <- GCFit$new(d, chains = 2L, iter = 60L, warmup = 20L, quiet = TRUE)
+  f <- GCFit$new(d, chains = 2L, iter = 60L, warmup = 20L, quiet = TRUE,
+            control = ictl(d))
   m <- posterior::as_draws_matrix(f$draws)
   ## sigma is always a column but is NA unless the sizes are hierarchical
   expect_true(all(is.na(m[, "sigma"])))
@@ -280,7 +319,8 @@ test_that("a default fit reports one effective size and no sigma", {
 test_that("default plots skip variables the fitted structure does not have", {
   skip_if_not_installed("ggplot2")
   d <- small()
-  f <- GCFit$new(d, chains = 2L, iter = 60L, warmup = 20L, quiet = TRUE)
+  f <- GCFit$new(d, chains = 2L, iter = 60L, warmup = 20L, quiet = TRUE,
+            control = ictl(d))
   expect_s3_class(gc_plot_trace(f), "ggplot")
   expect_false("sigma" %in% levels(gc_plot_trace(f)$data$variable))
   expect_s3_class(gc_plot_hist(f), "ggplot")
@@ -301,7 +341,7 @@ test_that("sigma_u carries a half-Cauchy by default, not an inverse-gamma", {
 test_that("the u hierarchy can collapse toward a single shared advantage", {
   d <- small()
   f <- GCFit$new(d, chains = 2L, iter = 1500L, warmup = 500L, seed = 3L,
-                 control = gc_control(selection = "hierarchical"),
+                 control = ictl(d, selection = "hierarchical"),
                  quiet = TRUE)
   s <- as.numeric(posterior::as_draws_matrix(f$draws)[, "sigma_u"])
   expect_true(all(s > 0))
@@ -317,7 +357,7 @@ test_that("mu_u shares the prior the shared advantage gets", {
   ## exactly, which needs mu_u ~ N(0, tau^2) and not a prior of its own
   d <- small()
   f <- GCFit$new(d, chains = 2L, iter = 400L, warmup = 100L, seed = 4L,
-                 control = gc_control(selection = "hierarchical", tau = 0.3),
+                 control = ictl(d, selection = "hierarchical", tau = 0.3),
                  quiet = TRUE)
   m <- posterior::as_draws_matrix(f$draws)
   expect_true(all(abs(as.numeric(m[, "mu_u"])) < 4))
@@ -330,7 +370,9 @@ test_that("mu_u shares the prior the shared advantage gets", {
 
 ## capture.output() would also catch the returned object being auto-printed,
 ## so the fit is always assigned inside the call.
-grab <- function(...) capture.output(f <- GCFit$new(...), type = "output")
+grab <- function(d, ...)
+  capture.output(f <- GCFit$new(d, ..., control = ictl(d)),
+                 type = "output")
 
 test_that("progress prints per chain and quiet overrides it", {
   d <- small()
@@ -352,10 +394,12 @@ test_that("progress prints per chain and quiet overrides it", {
 test_that("progress does not disturb the draws, and bad values are refused", {
   d <- small()
   a <- GCFit$new(d, chains = 2L, iter = 60L, warmup = 20L, seed = 7L,
-                 progress = FALSE, quiet = TRUE)
+                 progress = FALSE, quiet = TRUE,
+            control = ictl(d))
   out <- capture.output(
     b <- GCFit$new(d, chains = 2L, iter = 60L, warmup = 20L, seed = 7L,
-                   progress = 10L, quiet = TRUE), type = "output")
+                   progress = 10L, quiet = TRUE,
+            control = ictl(d)), type = "output")
   ## quiet suppresses the lines even when a refresh is asked for
   expect_length(out, 0L)
   ## and reporting is side-effect free: the same seed gives the same chains

@@ -24,7 +24,7 @@
 #include <Rcpp.h>
 #include <cmath>
 #include <vector>
-#include "GeneCastR.h"
+#include "genecastR.h"
 
 static const double TINY = 1e-300;
 
@@ -38,7 +38,7 @@ static const double TINY = 1e-300;
 //' @param n_paths Paths drawn per deme per draw.
 //' @param joint Also return the joint distribution of the two times.
 //' @param founding `0` for a single copy at `t*`, `1` for a Poisson draw.
-//' @param tstar_p Per-step founding hazard; non-positive keeps the uniform
+//' @param intro_t_p Per-step founding hazard; non-positive keeps the uniform
 //'   prior. Under a geometric `t*` a path may still be un-founded at `T`,
 //'   in which case it contributes to neither time and the rows of
 //'   `pmf_tfirst` sum to less than one.
@@ -60,8 +60,8 @@ Rcpp::List gc_times_pt(Rcpp::NumericMatrix Z, Rcpp::NumericVector U,
                        Rcpp::NumericVector NU, int M, int T,
                        Rcpp::List demes, int n_paths,
                        bool joint = false, int founding = 0,
-                       double tstar_p = -1.0,
-                       Rcpp::Nullable<Rcpp::NumericVector> tstar_haz
+                       double intro_t_p = -1.0,
+                       Rcpp::Nullable<Rcpp::NumericVector> intro_t_haz
                          = R_NilValue) {
   const int D = demes.size();
   const int R = Z.nrow();
@@ -71,13 +71,13 @@ Rcpp::List gc_times_pt(Rcpp::NumericMatrix Z, Rcpp::NumericVector U,
   if (T < 1 || n_paths < 1) Rcpp::stop("bad T or n_paths");
 
   // T x D x R, per draw for the same reason the projection is
-  const bool have_hz = tstar_haz.isNotNull();
-  Rcpp::NumericVector HZ = have_hz ? Rcpp::NumericVector(tstar_haz.get())
+  const bool have_hz = intro_t_haz.isNotNull();
+  Rcpp::NumericVector HZ = have_hz ? Rcpp::NumericVector(intro_t_haz.get())
                                    : Rcpp::NumericVector(0);
   if (have_hz) {
     Rcpp::IntegerVector dm = HZ.attr("dim");
     if (dm.size() != 3 || dm[0] < T || dm[1] != D || dm[2] != R)
-      Rcpp::stop("tstar_haz must be T x D x nrow(Z)");
+      Rcpp::stop("intro_t_haz must be T x D x nrow(Z)");
   }
   const std::size_t HZS = have_hz
     ? (std::size_t)Rcpp::as<Rcpp::IntegerVector>(HZ.attr("dim"))[0] : 0;
@@ -146,7 +146,7 @@ Rcpp::List gc_times_pt(Rcpp::NumericMatrix Z, Rcpp::NumericVector U,
       if (have_hz) {
         const double* hp = &HZ[HZS * ((std::size_t)d + (std::size_t)D * r)];
         h.assign(hp, hp + T);
-      } else tstar_hazard(T, tstar_p, h);
+      } else intro_t_hazard(T, intro_t_p, h);
 
       // ---- forward filter ------------------------------------------------
       A.assign((std::size_t)(T + 1) * S, 0.0);

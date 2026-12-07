@@ -9,8 +9,9 @@
 //   1. every z_d at once.  They are conditionally independent given the
 //      shared parameters, so one vectorised pass proposes all D and each is
 //      accepted or rejected against its own carried log-likelihood.
-//   2. u = log(1 + A), random walk, Gaussian prior.
-//   3. log nu, random walk, half-normal prior with the Jacobian.
+//   2. u = log(1 + S), random walk, Gaussian prior.
+//   3. log nu, random walk, half-normal prior with the Jacobian; one
+//      rate for the panel, or one per deme drawn from a learned normal.
 //   4. mu and sigma^2 from their exact full conditionals -- no likelihood.
 //
 // The N_eff and u bounds are rejections applied BEFORE the likelihood is
@@ -21,15 +22,21 @@
 #include <Rcpp.h>
 #include <cmath>
 #include <vector>
-#include "GeneCastR.h"
+#include "genecastR.h"
+
+// Set once per gc_sampler() call, before any likelihood is evaluated, and
+// read by loglik_one so the eleven call sites below need not carry it.  Each
+// chain runs in its own forked process and the value never changes inside a
+// run, so there is nothing to race on.
+static int g_inflow = 0;
 
 static inline double loglik_one(const DemeObs& o, int N, double alpha,
                                 double lam, int T, std::vector<double>& buf,
-                                int founding, double tstar_p,
+                                int founding, double intro_t_p,
                                 const double* lw = 0) {
   lambda_pt_fill(N, alpha, lam, T, o.step.data(), o.x.data(), o.n.data(),
-                 (int)o.step.size(), o.cut, buf.data(), founding, tstar_p,
-                 lw);
+                 (int)o.step.size(), o.cut, buf.data(), founding, intro_t_p,
+                 lw, g_inflow);
   return gc_logsumexp(buf.data(), T + 1);
 }
 
@@ -68,23 +75,25 @@ Rcpp::List gc_mwg_run(Rcpp::List demes, int M, int T, int n_iter, int warm,
                       Rcpp::NumericVector z0, double u0, double nu0,
                       double step_z, double step_u, double step_nu,
                       Rcpp::List prior, double target, int founding = 0,
-                      double tstar_p = -1.0, bool shared = false,
-                      int u_mode = 0, bool tstar_negbin = false,
-                      Rcpp::IntegerVector tstar_tmin =
+                      double intro_t_p = -1.0, bool shared = false,
+                      int u_mode = 0, int nu_mode = 0, int inflow = 0,
+                      bool intro_t_negbin = false,
+                      Rcpp::IntegerVector intro_t_tmin =
                         Rcpp::IntegerVector::create(),
-                      Rcpp::NumericVector tstar_mu =
+                      Rcpp::NumericVector intro_t_mu =
                         Rcpp::NumericVector::create(),
-                      double tstar_r0 = 1.0, double tstar_shape_rate = 1.0,
-                      bool tstar_learn_shape = true,
-                      bool tstar_learn_mean = false,
-                      double tstar_mu0 = 0.0,
-                      double tstar_logmu_sd = 0.5,
+                      double intro_t_r0 = 1.0, double intro_t_shape_rate = 1.0,
+                      bool intro_t_learn_shape = true,
+                      bool intro_t_learn_mean = false,
+                      double intro_t_mu0 = 0.0,
+                      double intro_t_logmu_sd = 0.5,
                       int chain = 1, int refresh = 0) {
 
   const int D = demes.size();
   if (z0.size() != D) Rcpp::stop("z0 must have one entry per deme");
   if (n_iter < 1) Rcpp::stop("n_iter must be at least 1");
   if (warm < 0 || warm >= n_iter) Rcpp::stop("need 0 <= warm < n_iter");
+  g_inflow = inflow;
 
   // copy the data out of R once
   std::vector<DemeObs> obs((std::size_t)D);
@@ -110,36 +119,37 @@ Rcpp::List gc_mwg_run(Rcpp::List demes, int M, int T, int n_iter, int warm,
   // is Exponential(th_rate); with th_rate set to the window length in years
   // that makes P(founded within the record) exactly Uniform(0, 1).
   const double u_sig  = prior["u_sig"],  u_df   = prior["u_df"];
+  const double fl_sig = prior["fl_sig"], fl_df  = prior["fl_df"];
   const double th_rate = prior["th_rate"];
   const double th_lo = prior["lth_lo"], th_hi = prior["lth_hi"];
-  const bool geom = (tstar_p > 0.0) && !tstar_negbin;
+  const bool geom = (intro_t_p > 0.0) && !intro_t_negbin;
   const double steps_per_year = (double)M;
 
   // t* = t_min + NegBin(mu, r), per deme.  The prior never enters the
   // backward pass, so a proposal for the shape or the mean only has to
   // rebuild these weights -- the conditional likelihoods are unchanged in
   // form, though they still have to be re-evaluated to re-weight them.
-  if (tstar_negbin) {
-    if (tstar_tmin.size() != D || tstar_mu.size() != D)
-      Rcpp::stop("tstar_tmin and tstar_mu must have one entry per deme");
-    if (!(tstar_r0 > 0)) Rcpp::stop("tstar_r0 must be positive");
+  if (intro_t_negbin) {
+    if (intro_t_tmin.size() != D || intro_t_mu.size() != D)
+      Rcpp::stop("intro_t_tmin and intro_t_mu must have one entry per deme");
+    if (!(intro_t_r0 > 0)) Rcpp::stop("intro_t_r0 must be positive");
   }
-  double l_r  = tstar_negbin ? std::log(tstar_r0) : 0.0;
-  double l_mu = (tstar_negbin && tstar_learn_mean && tstar_mu0 > 0)
-                  ? std::log(tstar_mu0) : 0.0;
+  double l_r  = intro_t_negbin ? std::log(intro_t_r0) : 0.0;
+  double l_mu = (intro_t_negbin && intro_t_learn_mean && intro_t_mu0 > 0)
+                  ? std::log(intro_t_mu0) : 0.0;
   const std::size_t LWS = (std::size_t)T + 1;
-  std::vector<double> LW(tstar_negbin ? LWS * (std::size_t)D : 0),
-                      LWp(tstar_negbin ? LWS * (std::size_t)D : 0), lwbuf;
+  std::vector<double> LW(intro_t_negbin ? LWS * (std::size_t)D : 0),
+                      LWp(intro_t_negbin ? LWS * (std::size_t)D : 0), lwbuf;
   auto build_lw = [&](double r, double lmu, std::vector<double>& W) {
     for (int d = 0; d < D; ++d) {
-      const double mu_d = tstar_learn_mean ? std::exp(lmu) : tstar_mu[d];
-      tstar_negbin_logw(T, tstar_tmin[d], mu_d, r, lwbuf);
+      const double mu_d = intro_t_learn_mean ? std::exp(lmu) : intro_t_mu[d];
+      intro_t_negbin_logw(T, intro_t_tmin[d], mu_d, r, lwbuf);
       std::copy(lwbuf.begin(), lwbuf.end(), W.begin() + (std::size_t)d * LWS);
     }
   };
-  if (tstar_negbin) build_lw(std::exp(l_r), l_mu, LW);
+  if (intro_t_negbin) build_lw(std::exp(l_r), l_mu, LW);
   auto lwp = [&](int d) -> const double* {
-    return tstar_negbin ? &LW[(std::size_t)d * LWS] : 0;
+    return intro_t_negbin ? &LW[(std::size_t)d * LWS] : 0;
   };
   const double z_lo = std::log(ne_lo), z_hi = std::log(ne_hi);
 
@@ -168,9 +178,19 @@ Rcpp::List gc_mwg_run(Rcpp::List demes, int M, int T, int n_iter, int warm,
   // collapse to a single shared advantage, or comparing it against one asks
   // a question the prior has already answered.
   double mu_u = 0.0, s2_u = 0.25, a_u = u_sig * u_sig;
+  // One flow rate per deme, or one for the panel.  log nu_d is drawn
+  // from N(mu_lnu, sigma_lnu^2), and mu_lnu carries the same
+  // half-normal-on-nu prior the shared rate carries, so sigma_lnu -> 0
+  // recovers the shared model exactly -- the same property the
+  // hierarchy over the advantages has.
+  const bool nu_hier = (nu_mode == 1);
+  std::vector<double> lnuv((std::size_t)D, std::log(nu0)),
+                      lnup((std::size_t)D, 0.0);
+  double mu_lnu = std::log(nu0), s2_lnu = 0.25,
+         a_lnu = fl_sig * fl_sig;
   // carried on the log scale, like nu
-  double lth = geom ? std::log(-std::log1p(-tstar_p) * steps_per_year) : 0.0;
-  double p_t = tstar_p;
+  double lth = geom ? std::log(-std::log1p(-intro_t_p) * steps_per_year) : 0.0;
+  double p_t = intro_t_p;
   auto lp_logth = [&](double l) {         // Exponential prior + Jacobian
     return -th_rate * std::exp(l) + l;
   };
@@ -183,11 +203,15 @@ Rcpp::List gc_mwg_run(Rcpp::List demes, int M, int T, int n_iter, int warm,
   double alpha = std::exp(u / (double)M) - 1.0;
   for (int d = 0; d < D; ++d) av[d] = alpha;
   double nu = std::exp(lnu);
+  // The backward pass has always taken a per-deme lambda, so the only
+  // thing a hierarchy over the flow changes is which rate deme d is
+  // handed here.
+  auto nu_of = [&](int d) { return nu_hier ? std::exp(lnuv[d]) : nu; };
   for (int d = 0; d < D; ++d)
-    L[d] = loglik_one(obs[d], nlat_of(z[d], M), av[d], nu * std::exp(z[d]),
+    L[d] = loglik_one(obs[d], nlat_of(z[d], M), av[d], nu_of(d) * std::exp(z[d]),
                       T, buf, founding, p_t, lwp(d));
 
-  Rcpp::NumericMatrix out(n_iter, 2 * D + 9);
+  Rcpp::NumericMatrix out(n_iter, 3 * D + 11);
   // `win_*` drives adaptation and is reset at every adaptation step.
   // `acc_*` is the rate reported back, and counts post-warm-up sweeps only:
   // tying it to the adaptation resets made it depend on whether `warm` was a
@@ -216,7 +240,7 @@ Rcpp::List gc_mwg_run(Rcpp::List demes, int M, int T, int n_iter, int warm,
         double sp = 0.0, sc = 0.0;
         const int Np = nlat_of(zp0, M);
         for (int d = 0; d < D; ++d) {
-          Lp[d] = loglik_one(obs[d], Np, av[d], nu * std::exp(zp0), T, buf,
+          Lp[d] = loglik_one(obs[d], Np, av[d], nu_of(d) * std::exp(zp0), T, buf,
                              founding, p_t, lwp(d));
           sp += Lp[d]; sc += L[d];
         }
@@ -232,7 +256,7 @@ Rcpp::List gc_mwg_run(Rcpp::List demes, int M, int T, int n_iter, int warm,
       zp[d] = z[d] + step_z * R::norm_rand();
       if (zp[d] < z_lo || zp[d] > z_hi) { ++guard; continue; }
       Lp[d] = loglik_one(obs[d], nlat_of(zp[d], M), av[d],
-                         nu * std::exp(zp[d]), T, buf, founding,
+                         nu_of(d) * std::exp(zp[d]), T, buf, founding,
                          p_t, lwp(d));
       const double hier = -0.5 * ((zp[d] - mu) * (zp[d] - mu)
                                 - (z[d]  - mu) * (z[d]  - mu)) / s2;
@@ -254,7 +278,7 @@ Rcpp::List gc_mwg_run(Rcpp::List demes, int M, int T, int n_iter, int warm,
         if (up[d] < u_lo || up[d] > u_hi) { ++guard; continue; }
         const double ap = std::exp(up[d] / (double)M) - 1.0;
         const double Lq = loglik_one(obs[d], nlat_of(z[d], M), ap,
-                                     nu * std::exp(z[d]), T, buf, founding,
+                                     nu_of(d) * std::exp(z[d]), T, buf, founding,
                                      p_t, lwp(d));
         // each deme shrinks toward mu_u with spread sigma_u
         if (std::log(R::unif_rand()) <
@@ -287,7 +311,7 @@ Rcpp::List gc_mwg_run(Rcpp::List demes, int M, int T, int n_iter, int warm,
         double sp = 0.0, sc = 0.0;
         for (int d = 0; d < D; ++d) {
           Lp[d] = loglik_one(obs[d], nlat_of(z[d], M), ap,
-                             nu * std::exp(z[d]), T, buf, founding,
+                             nu_of(d) * std::exp(z[d]), T, buf, founding,
                              p_t, lwp(d));
           sp += Lp[d]; sc += L[d];
         }
@@ -304,7 +328,55 @@ Rcpp::List gc_mwg_run(Rcpp::List demes, int M, int T, int n_iter, int warm,
     }
 
     // ---- block 3: log nu -------------------------------------------------
-    {
+    if (nu_hier) {
+      // conditionally independent given everything else, exactly like the
+      // advantages, so one pass does all D and only deme d's likelihood is
+      // recomputed per proposal
+      double tk = 0.0;
+      for (int d = 0; d < D; ++d) {
+        lnup[d] = lnuv[d] + step_nu * R::norm_rand();
+        if (lnup[d] < lnu_lo || lnup[d] > lnu_hi) { ++guard; continue; }
+        const double Lq = loglik_one(obs[d], nlat_of(z[d], M), av[d],
+                                     std::exp(lnup[d]) * std::exp(z[d]), T,
+                                     buf, founding, p_t, lwp(d));
+        // each deme shrinks toward mu_lnu with spread sigma_lnu
+        if (std::log(R::unif_rand()) <
+            Lq - L[d] - 0.5 * ((lnup[d] - mu_lnu) * (lnup[d] - mu_lnu)
+                             - (lnuv[d] - mu_lnu) * (lnuv[d] - mu_lnu))
+                        / s2_lnu) {
+          lnuv[d] = lnup[d]; L[d] = Lq; tk += 1.0;
+        }
+      }
+      win_n += tk / (double)D;
+      if (it >= warm) acc_n += tk / (double)D;
+
+      // mu_lnu keeps the half-normal-on-nu prior, which is not conjugate to
+      // the normal above, so this is Metropolis -- but proposing from the
+      // normal part of the conditional makes the Hastings ratio collapse to
+      // the prior ratio alone, and costs no likelihood evaluation.
+      double sl = 0.0;
+      for (int d = 0; d < D; ++d) sl += lnuv[d];
+      const double mp = R::rnorm(sl / (double)D,
+                                 std::sqrt(s2_lnu / (double)D));
+      if (mp > lnu_lo && mp < lnu_hi &&
+          std::log(R::unif_rand()) < lp_lognu(mp) - lp_lognu(mu_lnu))
+        mu_lnu = mp;
+
+      // sigma_lnu by the same Huang-Wand expansion sigma_u uses
+      double S = 0.0;
+      for (int d = 0; d < D; ++d) S += (lnuv[d] - mu_lnu) * (lnuv[d] - mu_lnu);
+      s2_lnu = 1.0 / R::rgamma(0.5 * (fl_df + (double)D),
+                               1.0 / (fl_df / a_lnu + 0.5 * S));
+      a_lnu  = 1.0 / R::rgamma(0.5 * (fl_df + 1.0),
+                               1.0 / (1.0 / (fl_sig * fl_sig)
+                                      + fl_df / s2_lnu));
+      // reported in the `nu` column as the panel average rate, the
+      // interpretable summary; mu_lnu and sigma_lnu are reported separately
+      double sn = 0.0;
+      for (int d = 0; d < D; ++d) sn += std::exp(lnuv[d]);
+      nu = sn / (double)D;
+      lnu = mu_lnu;
+    } else {
       const double lp_ = lnu + step_nu * R::norm_rand();
       if (lp_ > lnu_lo && lp_ < lnu_hi) {
         const double nup = std::exp(lp_);
@@ -335,7 +407,7 @@ Rcpp::List gc_mwg_run(Rcpp::List demes, int M, int T, int n_iter, int warm,
         double sp = 0.0, sc = 0.0;
         for (int d = 0; d < D; ++d) {
           Lp[d] = loglik_one(obs[d], nlat_of(z[d], M), av[d],
-                             nu * std::exp(z[d]), T, buf, founding,
+                             nu_of(d) * std::exp(z[d]), T, buf, founding,
                              pp, lwp(d));
           sp += Lp[d]; sc += L[d];
         }
@@ -355,7 +427,7 @@ Rcpp::List gc_mwg_run(Rcpp::List demes, int M, int T, int n_iter, int warm,
     // The shape touches only the prior weights, but every conditional
     // likelihood has to be re-weighted, so a proposal costs one pass over
     // the demes just as the other blocks do.
-    if (tstar_negbin && tstar_learn_shape) {
+    if (intro_t_negbin && intro_t_learn_shape) {
       const double lp_ = l_r + step_lr * R::norm_rand();
       // shape >= 1.  Below one the negative binomial collapses onto t_min --
       // dnbinom(0; r, mu) -> 1 as r -> 0 -- which puts an atom at the bound
@@ -367,13 +439,13 @@ Rcpp::List gc_mwg_run(Rcpp::List demes, int M, int T, int n_iter, int warm,
       double sp = 0.0, sc = 0.0;
       for (int d = 0; d < D; ++d) {
         Lp[d] = loglik_one(obs[d], nlat_of(z[d], M), av[d],
-                           nu * std::exp(z[d]), T, buf, founding, p_t,
+                           nu_of(d) * std::exp(z[d]), T, buf, founding, p_t,
                            &LWp[(std::size_t)d * LWS]);
         sp += Lp[d]; sc += L[d];
       }
       // r = 1 + Exponential(rate), sampled on log r, so the prior term is
       // -rate * (r - 1) plus the log Jacobian
-      const double pri = -tstar_shape_rate * (std::exp(lp_) - std::exp(l_r))
+      const double pri = -intro_t_shape_rate * (std::exp(lp_) - std::exp(l_r))
                          + (lp_ - l_r);
       if (std::log(R::unif_rand()) < sp - sc + pri) {
         l_r = lp_; LW.swap(LWp);
@@ -385,22 +457,22 @@ Rcpp::List gc_mwg_run(Rcpp::List demes, int M, int T, int n_iter, int warm,
     }
 
     // ---- block 3d: the shared mean, when it is learnt --------------------
-    if (tstar_negbin && tstar_learn_mean) {
+    if (intro_t_negbin && intro_t_learn_mean) {
       const double lp_ = l_mu + step_lm * R::norm_rand();
       build_lw(std::exp(l_r), lp_, LWp);
       double sp = 0.0, sc = 0.0;
       for (int d = 0; d < D; ++d) {
         Lp[d] = loglik_one(obs[d], nlat_of(z[d], M), av[d],
-                           nu * std::exp(z[d]), T, buf, founding, p_t,
+                           nu_of(d) * std::exp(z[d]), T, buf, founding, p_t,
                            &LWp[(std::size_t)d * LWS]);
         sp += Lp[d]; sc += L[d];
       }
       // lognormal around the mean that was asked for, so "specified" means
       // centred there rather than pinned there
-      const double c0 = std::log(tstar_mu0);
+      const double c0 = std::log(intro_t_mu0);
       const double pri = -0.5 * ((lp_ - c0) * (lp_ - c0)
                                 - (l_mu - c0) * (l_mu - c0))
-                         / (tstar_logmu_sd * tstar_logmu_sd);
+                         / (intro_t_logmu_sd * intro_t_logmu_sd);
       if (std::log(R::unif_rand()) < sp - sc + pri) {
         l_mu = lp_; LW.swap(LWp);
         for (int d = 0; d < D; ++d) L[d] = Lp[d];
@@ -433,8 +505,8 @@ Rcpp::List gc_mwg_run(Rcpp::List demes, int M, int T, int n_iter, int warm,
       step_u  *= adj(win_u);
       step_nu *= adj(win_n);
       if (geom) step_th *= adj(win_t);
-      if (tstar_negbin && tstar_learn_shape) step_lr *= adj(win_r);
-      if (tstar_negbin && tstar_learn_mean) step_lm *= adj(win_m);
+      if (intro_t_negbin && intro_t_learn_shape) step_lr *= adj(win_r);
+      if (intro_t_negbin && intro_t_learn_mean) step_lm *= adj(win_m);
       win_z = win_u = win_n = win_t = win_r = win_m = 0.0;
     }
 
@@ -449,11 +521,17 @@ Rcpp::List gc_mwg_run(Rcpp::List demes, int M, int T, int n_iter, int warm,
     out(it, 2 * D + 6) = u_hier ? std::sqrt(s2_u) : NA_REAL;
     // only reported when it is a parameter: a frozen shape is a setting,
     // and a zero-variance column has no Rhat
-    out(it, 2 * D + 7) = (tstar_negbin && tstar_learn_shape)
+    out(it, 2 * D + 7) = (intro_t_negbin && intro_t_learn_shape)
                            ? std::exp(l_r) : NA_REAL;
     // the mean OFFSET from t_min, in steps; NA when it is not a parameter
-    out(it, 2 * D + 8) = (tstar_negbin && tstar_learn_mean)
+    out(it, 2 * D + 8) = (intro_t_negbin && intro_t_learn_mean)
                            ? std::exp(l_mu) : NA_REAL;
+    // per-deme flow rates and their hyperparameters, NA unless the flow is
+    // hierarchical -- a column that is not a parameter has no Rhat
+    for (int d = 0; d < D; ++d)
+      out(it, 2 * D + 9 + d) = nu_hier ? std::exp(lnuv[d]) : NA_REAL;
+    out(it, 3 * D + 9)  = nu_hier ? mu_lnu : NA_REAL;
+    out(it, 3 * D + 10) = nu_hier ? std::sqrt(s2_lnu) : NA_REAL;
 
     if ((it & 255) == 0) Rcpp::checkUserInterrupt();
 

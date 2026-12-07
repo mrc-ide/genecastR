@@ -10,13 +10,22 @@ gc_example_fit()
 A list with \code{fit}, a \link{GCFit}, and \code{pr}, a \link{GCProjection}.
 }
 \description{
-A production fit of the shipped panel, computed once and stored so the
-vignette can show diagnostics worth reading: four chains of 4000 with 2000
-warm-up, and a projection with 200 draws and 400 paths each. Running it
-takes about four minutes on four cores.
+The single example fit that every tutorial is built on: the shipped panel
+under the default negative binomial prior on \verb{t*}, with
+\code{intro_t_min = 2010} and \code{intro_t_mean = 2020}, four chains of 4000 with
+2000 warm-up, and a projection carrying sampled paths so the
+introduction-time outputs are available.
 }
 \details{
-See \code{data-raw/uganda_fit.R} for the call that produced it.
+There is deliberately only one. An earlier release shipped a second fit
+under the geometric prior; that prior is still available through
+\code{gc_control(intro_t = "geometric")}, but it is no longer the default and
+no longer has a stored fit, so the tutorials cannot drift apart by
+quietly showing two different models.
+
+See \code{data-raw/example_fit.R} for the call that produced it. Note that R6
+objects serialise their methods, so any change to a \link{GCFit} method needs
+that script re-run before the stored fit shows the new behaviour.
 }
 \examples{
 z <- gc_example_fit()

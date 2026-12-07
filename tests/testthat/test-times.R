@@ -83,7 +83,7 @@ test_that("T_first reproduces the analytic t* posterior", {
   d <- small(); p <- draws(d, 1L)
   set.seed(4)
   tt <- gc_times_pt(p$Z, p$U, p$NU, d$M, d$T, d$deme_data(), 4000L)
-  an <- gc_tstar_pt(gc_nlat(p$Z[1, ], d$M), gc_alpha(p$U[1], d$M),
+  an <- gc_intro_t_pt(gc_nlat(p$Z[1, ], d$M), gc_alpha(p$U[1], d$M),
                     gc_lambda(p$NU[1], exp(p$Z[1, ])), d$T,
                     d$deme_data())[, seq_len(d$T), drop = FALSE]
   for (i in seq_len(d$n_demes)) {
@@ -180,7 +180,8 @@ test_that("a late detection leaves room for turnover before it", {
 fitted <- function() {
   d <- suppressMessages(gc_example_data(M = 16))
   GCFit$new(d, chains = 1L, iter = 120L, warmup = 40L, seed = 12L,
-            quiet = TRUE)
+            quiet = TRUE,
+            control = ictl(d))
 }
 
 test_that("n_paths = 0 leaves the T_est columns absent, not wrong", {

@@ -15,8 +15,8 @@ gc_project_pt(
   thresholds,
   nbins,
   founding = 0L,
-  tstar_p = -1,
-  tstar_haz = NULL
+  intro_t_p = -1,
+  intro_t_haz = NULL
 )
 }
 \arguments{
@@ -38,7 +38,7 @@ gc_project_pt(
 
 \item{founding}{\code{0} for a single copy at \verb{t*}, \code{1} for a Poisson draw.}
 
-\item{tstar_p}{Per-step founding hazard; non-positive keeps the uniform
+\item{intro_t_p}{Per-step founding hazard; non-positive keeps the uniform
 prior. A positive value lets arrival postdate the record, and the
 un-founded mass is carried into the projection at the same hazard.}
 }

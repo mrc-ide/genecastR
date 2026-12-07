@@ -1,4 +1,4 @@
-Package: GeneCastR
+Package: genecastR
 Title: Introduction Time and Spread of Genetic Variants Under Wright-Fisher Dynamics
 Version: 0.0.0.9000
 Authors@R:

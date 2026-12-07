@@ -14,8 +14,8 @@ gc_times_pt(
   n_paths,
   joint = FALSE,
   founding = 0L,
-  tstar_p = -1,
-  tstar_haz = NULL
+  intro_t_p = -1,
+  intro_t_haz = NULL
 )
 }
 \arguments{
@@ -35,7 +35,7 @@ gc_times_pt(
 
 \item{founding}{\code{0} for a single copy at \verb{t*}, \code{1} for a Poisson draw.}
 
-\item{tstar_p}{Per-step founding hazard; non-positive keeps the uniform
+\item{intro_t_p}{Per-step founding hazard; non-positive keeps the uniform
 prior. Under a geometric \verb{t*} a path may still be un-founded at \code{T},
 in which case it contributes to neither time and the rows of
 \code{pmf_tfirst} sum to less than one.}

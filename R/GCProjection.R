@@ -64,7 +64,7 @@ GCProjection <- R6::R6Class(
     #' @field curves One row per deme and step; see the class documentation.
     curves = NULL,
     #' @field demes One row per deme, for what has no time index. Carries
-    #'   `p_tstar_beyond`, the posterior probability that the variant had
+    #'   `p_intro_t_beyond`, the posterior probability that the variant had
     #'   not reached THAT deme within the record, given its own surveys --
     #'   zero under the uniform prior on `t*`, and zero for any deme ever
     #'   seen positive. Not to be confused with the fit's
@@ -117,9 +117,9 @@ GCProjection <- R6::R6Class(
       dimnames(Z) <- NULL
 
       fc <- .founding_code(fit$control$founding)
-      geom <- identical(fit$control$tstar, "geometric")
-      nb <- identical(fit$control$tstar, "negbin")
-      tset <- if (nb) .tstar_setup(fit$control, d) else NULL
+      geom <- identical(fit$control$intro_t, "geometric")
+      nb <- identical(fit$control$intro_t, "negbin")
+      tset <- if (nb) .intro_t_setup(fit$control, d) else NULL
       tp <- -1
       ## The founding hazard is a function of the parameters, so it varies
       ## from draw to draw exactly as the effective sizes and the growth
@@ -129,14 +129,14 @@ GCProjection <- R6::R6Class(
       ## projection.  Only the uniform prior has no parameters to average.
       hzm <- NULL
       if (nb || geom) {
-        sh <- if (nb) as.numeric(m[idx, "tstar_shape"]) else NULL
+        sh <- if (nb) as.numeric(m[idx, "intro_t_shape"]) else NULL
         mo <- if (nb && tset$learn_mean)
-          as.numeric(m[idx, "tstar_mean_offset"]) * M else NULL
+          as.numeric(m[idx, "intro_t_mean_offset"]) * M else NULL
         th <- if (geom) as.numeric(m[idx, "theta"]) else NULL
         hzm <- array(0, dim = c(T + H, D, length(idx)))
         for (i in seq_along(idx)) {
           hzm[, , i] <- if (nb)
-            .tstar_haz(tset, T + H, sh[i],
+            .intro_t_haz(tset, T + H, sh[i],
                        if (is.null(mo)) NULL else mo[i])
           else -expm1(-th[i] / M)        # geometric: constant in step and deme
         }
@@ -144,7 +144,7 @@ GCProjection <- R6::R6Class(
       r <- gc_project_pt(Z, as.numeric(m[idx, "u"]), as.numeric(m[idx, "nu"]),
                          M = M, T = T, H = H, demes = d$deme_data(),
                          thresholds = thresholds, nbins = nbins,
-                         founding = fc, tstar_p = tp, tstar_haz = hzm)
+                         founding = fc, intro_t_p = tp, intro_t_haz = hzm)
 
       TH <- T + H
       fmid <- (seq_len(nbins) - 0.5) / nbins
@@ -181,7 +181,7 @@ GCProjection <- R6::R6Class(
       }
 
       ## t* posterior: analytic, averaged over the same draws.  The pmf
-      ## columns then sum to 1 - p_tstar_beyond rather than to one.
+      ## columns then sum to 1 - p_intro_t_beyond rather than to one.
       ## as.numeric(): a draws_matrix keeps its dimensions on a single-cell
       ## subset, and a 1 x 1 matrix does not recycle against a deme vector
       uu <- as.numeric(m[idx, "u"]); nn <- as.numeric(m[idx, "nu"])
@@ -193,9 +193,9 @@ GCProjection <- R6::R6Class(
       ts <- matrix(0, D, T + 1L)
       for (i in seq_len(nrow(Z))) {
         tpi <- if (geom) -expm1(-th[i] / M) else -1
-        lwi <- if (nb) .tstar_logw(tset, T, sh[i],
+        lwi <- if (nb) .intro_t_logw(tset, T, sh[i],
                                    if (is.null(mo)) NULL else mo[i]) else NULL
-        ts <- ts + gc_tstar_pt(gc_nlat(Z[i, ], M), gc_alpha(uu[i], M),
+        ts <- ts + gc_intro_t_pt(gc_nlat(Z[i, ], M), gc_alpha(uu[i], M),
                                gc_lambda(nn[i], exp(Z[i, ])), T, ddat, fc, tpi,
                                lwi)
       }
@@ -230,8 +230,8 @@ GCProjection <- R6::R6Class(
       if (n_paths > 0L) {
         tm <- gc_times_pt(Z, uu, nn, M = M, T = T, demes = ddat,
                           n_paths = as.integer(n_paths), joint = TRUE,
-                          founding = fc, tstar_p = tp,
-                          tstar_haz = if (is.null(hzm)) NULL
+                          founding = fc, intro_t_p = tp,
+                          intro_t_haz = if (is.null(hzm)) NULL
                                       else hzm[seq_len(T), , , drop = FALSE])
         self$joint <- tm$joint
         pm <- numeric(D * TH)
@@ -254,7 +254,7 @@ GCProjection <- R6::R6Class(
         ds,
         N_eff_median = apply(as.matrix(m[idx, seq_len(D), drop = FALSE]), 2L,
                              stats::median),
-        p_tstar_beyond = beyond,
+        p_intro_t_beyond = beyond,
         p_alive_T = p_alive,
         p_present_final = last$p_present,
         f_median_final = last[[private$qname("f_q", 0.5)]],
@@ -286,10 +286,10 @@ GCProjection <- R6::R6Class(
           else "  (no path sampling: T_est absent)", "\n", sep = "")
       cat("  exceedance thresholds: ",
           paste(self$thresholds, collapse = ", "), "\n", sep = "")
-      if (any(self$demes$p_tstar_beyond > 0))
+      if (any(self$demes$p_intro_t_beyond > 0))
         cat("  P(t* beyond the record): mean ",
-            sprintf("%.3f", mean(self$demes$p_tstar_beyond)), ", max ",
-            sprintf("%.3f", max(self$demes$p_tstar_beyond)), "\n", sep = "")
+            sprintf("%.3f", mean(self$demes$p_intro_t_beyond)), ", max ",
+            sprintf("%.3f", max(self$demes$p_intro_t_beyond)), "\n", sep = "")
       fin <- self$curves[self$curves$step == s$T + s$H, ]
       cat("\n  at ", format(s$t0 + (s$T + s$H) / s$M),
           ": mean P(present) ", sprintf("%.3f", mean(fin$p_present)),

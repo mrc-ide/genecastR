@@ -2,7 +2,7 @@
 
 Run from the repository root with the project's interpreter:
 
-    .venv/bin/python -I GeneCastR/data-raw/make_fixtures.py
+    .venv/bin/python -I genecastR/data-raw/make_fixtures.py
 
 Everything written here is deterministic, so the R side can assert equality
 to ~1e-10 rather than comparing distributions.
@@ -114,7 +114,7 @@ w("settings.csv",
   ["setting", "u", "nu", "alpha", "M", "T", "deme", "Nlat", "lambda", "z"],
   srows)
 w("loglik.csv", ["setting", "deme", "loglik"], lrows)
-w("tstar.csv", ["setting", "deme", "t", "prob"], trows)
+w("intro_t.csv", ["setting", "deme", "t", "prob"], trows)
 
 # ---- the integer N_lat rounding rule ----------------------------------
 rows = []

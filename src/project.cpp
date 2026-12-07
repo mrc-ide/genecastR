@@ -13,15 +13,20 @@
 //
 // A deme carries one extra state, "not yet introduced", which emits a zero
 // count with probability one and leaves at the t* hazard, depositing a single
-// copy.  Because t* ~ U{1..T} has no support beyond the window, the mass
-// still in that state at T can never become present: it stays in the
-// denominator of every projected step.  That is a property of the model, not
-// of this code, and it is why never-detected demes project low.
+// copy.  Whether the mass still in that state at T can ever become present
+// depends on the law chosen for t*, and the two cases differ:
+//
+//   negative binomial / geometric  the hazard continues past the record (the
+//     supplied array runs to T + H), so that mass is injected during the
+//     horizon and a deme not yet reached can still be reached.
+//   uniform on {1..T}              no support beyond the window, so the mass
+//     left at T can never become present: it stays in the denominator of
+//     every projected step, and never-detected demes project low.
 
 #include <Rcpp.h>
 #include <cmath>
 #include <vector>
-#include "GeneCastR.h"
+#include "genecastR.h"
 
 static const double TINY = 1e-300;
 
@@ -29,7 +34,7 @@ static const double TINY = 1e-300;
 // `gam` is T x S row-major, `gp` is length T; both are normalised so that
 // sum_k gam[t][k] + gp[t] == 1.
 static void smooth_pt(const Banded& B, int N, int T, const DemeObs& o,
-                      const std::vector<double>& cv, double tstar_p,
+                      const std::vector<double>& cv, double intro_t_p,
                       std::vector<double>& gam, std::vector<double>& gp,
                       const double* hz = 0) {
   const std::size_t S = (std::size_t)N + 1;
@@ -48,7 +53,7 @@ static void smooth_pt(const Banded& B, int N, int T, const DemeObs& o,
   // A supplied hazard carries whatever law on t* the caller chose; the
   // scalar forms are the geometric and the uniform.
   std::vector<double> h;
-  if (hz) h.assign(hz, hz + T); else tstar_hazard(T, tstar_p, h);
+  if (hz) h.assign(hz, hz + T); else intro_t_hazard(T, intro_t_p, h);
 
   // ---- forward: predictive alpha^- and the absent mass ------------------
   std::vector<double> A((std::size_t)T * S), W((std::size_t)T);
@@ -129,7 +134,7 @@ static void smooth_pt(const Banded& B, int N, int T, const DemeObs& o,
 //' @param thresholds Frequencies at which exceedance is reported.
 //' @param nbins Bins for the frequency density.
 //' @param founding `0` for a single copy at `t*`, `1` for a Poisson draw.
-//' @param tstar_p Per-step founding hazard; non-positive keeps the uniform
+//' @param intro_t_p Per-step founding hazard; non-positive keeps the uniform
 //'   prior. A positive value lets arrival postdate the record, and the
 //'   un-founded mass is carried into the projection at the same hazard.
 //' @return A list with `pres` (the posterior mean presence probability),
@@ -143,8 +148,8 @@ Rcpp::List gc_project_pt(Rcpp::NumericMatrix Z, Rcpp::NumericVector U,
                          Rcpp::NumericVector NU, int M, int T, int H,
                          Rcpp::List demes, Rcpp::NumericVector thresholds,
                          int nbins, int founding = 0,
-                         double tstar_p = -1.0,
-                         Rcpp::Nullable<Rcpp::NumericVector> tstar_haz
+                         double intro_t_p = -1.0,
+                         Rcpp::Nullable<Rcpp::NumericVector> intro_t_haz
                            = R_NilValue) {
   const int D = demes.size();
   const int R = Z.nrow();
@@ -159,13 +164,13 @@ Rcpp::List gc_project_pt(Rcpp::NumericMatrix Z, Rcpp::NumericVector U,
   // founding hazard is a function of the parameters, so collapsing it to a
   // posterior median while every other parameter varies would leave the
   // projection integrated over some of the posterior and not the rest.
-  const bool have_hz = tstar_haz.isNotNull();
-  Rcpp::NumericVector HZ = have_hz ? Rcpp::NumericVector(tstar_haz.get())
+  const bool have_hz = intro_t_haz.isNotNull();
+  Rcpp::NumericVector HZ = have_hz ? Rcpp::NumericVector(intro_t_haz.get())
                                    : Rcpp::NumericVector(0);
   if (have_hz) {
     Rcpp::IntegerVector dm = HZ.attr("dim");
     if (dm.size() != 3 || dm[0] < TH || dm[1] != D || dm[2] != R)
-      Rcpp::stop("tstar_haz must be (T + H) x D x nrow(Z)");
+      Rcpp::stop("intro_t_haz must be (T + H) x D x nrow(Z)");
   }
   const std::size_t HZS = have_hz
     ? (std::size_t)Rcpp::as<Rcpp::IntegerVector>(HZ.attr("dim"))[0] : 0;
@@ -204,7 +209,7 @@ Rcpp::List gc_project_pt(Rcpp::NumericMatrix Z, Rcpp::NumericVector U,
       banded_build(N, alpha, lam, B);
       std::vector<double> cv;
       founding_vec(N, lam, founding, cv);
-      smooth_pt(B, N, T, obs[d], cv, tstar_p, gam, gp, hzp(r, d));
+      smooth_pt(B, N, T, obs[d], cv, intro_t_p, gam, gp, hzp(r, d));
 
       // in-window
       for (int t = 0; t < T; ++t) {
@@ -243,7 +248,7 @@ Rcpp::List gc_project_pt(Rcpp::NumericMatrix Z, Rcpp::NumericVector U,
         // the hazard has to continue past the record, so a supplied one must
         // reach T + H: a time-varying law does not repeat its last value
         const double hz = have_hz ? hzp(r, d)[T + hh]
-                                  : ((tstar_p > 0.0) ? tstar_p : 0.0);
+                                  : ((intro_t_p > 0.0) ? intro_t_p : 0.0);
         banded_tmv(B, p.data(), np.data());
         const double inj = w_un * hz;
         w_un -= inj;

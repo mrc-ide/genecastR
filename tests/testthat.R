@@ -1,4 +1,4 @@
 library(testthat)
-library(GeneCastR)
+library(genecastR)
 
-test_check("GeneCastR")
+test_check("genecastR")

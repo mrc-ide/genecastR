@@ -4,6 +4,11 @@ tiny <- function(control = gc_control(), iter = 150L, chains = 2L) {
     time = rep(2016:2020, 3L),
     x    = c(0L, 1L, 4L, 6L, 8L,  0L, 0L, 0L, 1L, 2L,  0L, 0L, 0L, 0L, 0L),
     n    = rep(30L, 15L)), M = 4L)
+  ## the arrival bounds are required, and these tests are about everything
+  ## except the arrival prior, so fill in the window's own where the caller
+  ## has not spoken
+  if (is.null(control$intro_t_min))  control$intro_t_min  <- d$t0
+  if (is.null(control$intro_t_mean)) control$intro_t_mean <- d$t0 + d$span / log(2)
   GCFit$new(d, chains = chains, iter = iter, warmup = iter %/% 3L, seed = 5L,
             control = control, quiet = TRUE)
 }
@@ -54,8 +59,8 @@ test_that("gc_waic is computed at the deme level", {
 
 test_that("lppd is bounded above by the best single draw", {
   ## geometric here so the comparison likelihood can be rebuilt from theta
-  ## alone; the negative binomial default is covered in test-tstar.R
-  fit <- tiny(gc_control(tstar = "geometric"))
+  ## alone; the negative binomial default is covered in test-intro_t.R
+  fit <- tiny(gc_control(intro_t = "geometric"))
   w <- gc_waic(fit, n_draws = 60L)
   ## a posterior average of likelihoods cannot beat the best draw
   d <- fit$data
@@ -98,7 +103,7 @@ test_that("comparing a fit with itself gives exactly no difference", {
 
 test_that("WAIC works under either t* prior", {
   for (tp in c("geometric", "uniform")) {
-    w <- gc_waic(tiny(gc_control(tstar = tp)), n_draws = 40L)
+    w <- gc_waic(tiny(gc_control(intro_t = tp)), n_draws = 40L)
     expect_true(is.finite(w$waic), info = tp)
     expect_equal(nrow(w$pointwise), 3L, info = tp)
   }
@@ -110,7 +115,7 @@ test_that("selection = 'shared' keeps one growth advantage", {
   fit <- tiny()
   v <- posterior::variables(fit$draws)
   expect_false(any(grepl("^u\\[", v)))
-  expect_true(all(c("u", "A") %in% v))
+  expect_true(all(c("u", "S") %in% v))
 })
 
 test_that("the hierarchy gives each deme its own, on the same scale", {
@@ -121,7 +126,7 @@ test_that("the hierarchy gives each deme its own, on the same scale", {
     ## not the attributes posterior carries along
     bare <- function(x) matrix(as.numeric(x), nrow = nrow(x))
     ud <- bare(as.matrix(m[, paste0("u[", fit$data$demes, "]")]))
-    ad <- bare(as.matrix(m[, paste0("A[", fit$data$demes, "]")]))
+    ad <- bare(as.matrix(m[, paste0("S[", fit$data$demes, "]")]))
     ## the same transform the shared model uses
     expect_equal(ad, expm1(ud), tolerance = 1e-12, info = sel)
     ## they genuinely differ between demes

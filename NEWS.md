@@ -1,15 +1,16 @@
-# GeneCastR 0.0.0.9000
+# genecastR 0.0.0.9000
 
 First working version. The model is Wright-Fisher with genic selection and
 Poisson flow out of the empty state, with an introduction time `t*`
 marginalised analytically.
 
 * `GCData` validates a survey panel onto the model's lattice.
-* `GCFit$new(lead_in = )` sets where the window opens, in steps before the
-  first survey, so a three-year lead-in at `M = 16` is `lead_in = 3 * 16`.
-  This is the earliest arrival the model will entertain, and it is a prior
-  choice rather than a property of the panel, which is why it sits on the fit
-  rather than on `GCData`.
+* `gc_control(intro_t_min = , intro_t_mean = )` states the arrival prior and
+  is **required**: the earliest arrival the model will entertain is a prior
+  choice rather than a property of the panel, so it is not defaulted. The
+  model window is derived from `intro_t_min`, opening on the earliest arrival
+  entertained at any deme, so there is no separate lead-in to set.
+* The growth advantage is called `S`.
 * `GCFit` runs blocked Metropolis-within-Gibbs against the **exact**
   likelihood -- no particle approximation, so this is not a pseudo-marginal
   scheme.
@@ -26,13 +27,13 @@ marginalised analytically.
   is bounded by that detection and undefined where there was none. Their
   joint distribution, also free, has the probability that the detected
   lineage is the original arrival on its diagonal.
-* `t*` carries a geometric prior by default, so arrival may postdate the
-  record and `P(t* > T)` is learned rather than assumed zero. The hazard
-  `theta` has an `Exponential(window)` prior, which makes
-  `P(founded within the record)` uniform.
+* `t*` carries a negative binomial prior offset from `intro_t_min` by
+  default, with the shape estimated, so arrival may postdate the record and
+  `P(t* > T)` is learned rather than assumed zero. `gc_control(intro_t = )`
+  also offers a geometric or uniform law.
 * `gc_control(neff = )` and `gc_control(selection = )` vary how much
   per-deme structure the model carries: shared or hierarchical effective
-  sizes, and a shared or hierarchical growth advantage. **Both
+  sizes, and a shared or hierarchical growth advantage `S`. **Both
   default to `"shared"`**, the simpler model, so a hierarchy is asked for
   rather than assumed.
 * `sigma_u`, the spread of the per-deme growth advantages under

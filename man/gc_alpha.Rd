@@ -15,6 +15,6 @@ gc_alpha(u, M)
 Per-step selection coefficient.
 }
 \description{
-With \code{u = log(1 + A)} and \code{A} the advantage per unit time, a step of
+With \code{u = log(1 + S)} and \code{S} the advantage per unit time, a step of
 \code{1/M} carries \code{alpha = exp(u / M) - 1}.
 }

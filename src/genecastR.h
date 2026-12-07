@@ -21,7 +21,8 @@ struct Banded {
   std::vector<double> vals;
 };
 
-void banded_build(int N, double alpha, double lam, Banded& B);
+void banded_build(int N, double alpha, double lam, Banded& B,
+                  int inflow = 0);
 
 // The law of the count at t*.
 //
@@ -69,11 +70,11 @@ inline void banded_tmv(const Banded& B, const double* a, double* out) {
 // variant has not reached the deme within the record at all.  `out` must
 // therefore hold T + 1 doubles.
 //
-//   tstar_p <= 0   t* ~ Uniform{1..T}; the deme is founded inside the
+//   intro_t_p <= 0   t* ~ Uniform{1..T}; the deme is founded inside the
 //                  window with probability one and the last element is -Inf.
-//   tstar_p  > 0   t* ~ Geometric(tstar_p) per step, so arrival carries a
+//   intro_t_p  > 0   t* ~ Geometric(intro_t_p) per step, so arrival carries a
 //                  constant hazard and may fall beyond the record.
-//   tstar_lw != 0  the prior is supplied directly as T + 1 log-weights for
+//   intro_t_lw != 0  the prior is supplied directly as T + 1 log-weights for
 //                  this deme: `log p(t* = t)` for t = 1..T and
 //                  `log p(t* > T)` last.  Because the backward pass never
 //                  sees the prior -- it is added to the conditional
@@ -82,14 +83,15 @@ inline void banded_tmv(const Banded& B, const double* a, double* out) {
 void lambda_pt_fill(int N, double alpha, double lam, int T,
                     const int* step, const int* x, const int* n,
                     int nobs, int cut, double* out, int founding = 0,
-                    double tstar_p = -1.0, const double* tstar_lw = 0);
+                    double intro_t_p = -1.0, const double* intro_t_lw = 0,
+                    int inflow = 0);
 
 // Log-weights for t* = tmin + NegBin(mu, r), in steps.  `mu` is the mean of
 // the offset in steps and `r` its size, so Var = mu + mu^2/r and r = 1 is the
 // geometric.  Steps before `tmin` get -Inf; the last slot carries the
 // upper-tail mass, computed from pnbinom rather than by subtracting a sum,
 // which loses all its precision once the tail is small.
-inline void tstar_negbin_logw(int T, int tmin, double mu, double r,
+inline void intro_t_negbin_logw(int T, int tmin, double mu, double r,
                               std::vector<double>& lw) {
   const double ninf = -std::numeric_limits<double>::infinity();
   lw.assign((std::size_t)T + 1, ninf);
@@ -104,7 +106,7 @@ inline void tstar_negbin_logw(int T, int tmin, double mu, double r,
 // The per-step founding hazard implied by a set of log-weights:
 // h[t] = p(t* = t+1) / p(t* > t), which is what the projection and the path
 // sampler need.  Accumulating the survivor backwards keeps it exact.
-inline void tstar_hazard_logw(int T, const double* lw, std::vector<double>& h) {
+inline void intro_t_hazard_logw(int T, const double* lw, std::vector<double>& h) {
   h.assign((std::size_t)T, 0.0);
   double surv = std::exp(lw[(std::size_t)T]);
   for (int t = T; t >= 1; --t) {
@@ -121,15 +123,15 @@ double gc_logsumexp(const double* v, int m);
 // touches an R object.
 // Hazard of founding at each step, given it has not happened yet.
 //
-//   tstar_p <= 0   t* ~ Uniform{1..T}: the hazard rises to one at the last
+//   intro_t_p <= 0   t* ~ Uniform{1..T}: the hazard rises to one at the last
 //                  step, so the deme is certainly founded inside the window.
-//   tstar_p  > 0   t* ~ Geometric: a constant hazard, so (1-p)^T of the mass
+//   intro_t_p  > 0   t* ~ Geometric: a constant hazard, so (1-p)^T of the mass
 //                  is still un-founded at T and arrival may postdate the
 //                  record entirely.
-inline void tstar_hazard(int T, double tstar_p, std::vector<double>& h) {
+inline void intro_t_hazard(int T, double intro_t_p, std::vector<double>& h) {
   h.assign((std::size_t)T, 0.0);
-  if (tstar_p > 0.0) {
-    for (int t = 0; t < T; ++t) h[t] = tstar_p;
+  if (intro_t_p > 0.0) {
+    for (int t = 0; t < T; ++t) h[t] = intro_t_p;
     return;
   }
   double rem = 1.0;

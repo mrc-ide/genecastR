@@ -17,7 +17,7 @@ set.seed(1)
 ```
 
 An allele is very unlikely to be detected the moment it arrives since surveys are sparse. Moreover it might be present, but missed by a survey if its sample size is small, and by the time a survey
-does pick it up it may have been present for some time, albeit at a low frequency. genecastR treats the time of importation at
+does pick it up it may have been present for some time, albeit at a low frequency. The package genecastR treats the time of importation at
 each deme as an unknown parameter and estimates it alongside selection, so one
 can ask when the allele actually arrived rather than when it first was detected by a survey.
 
